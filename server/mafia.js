@@ -41,8 +41,9 @@ function endingOf(s) {
   const c = w.slice(-1);
   if (!c) return '';
   const code = c.charCodeAt(0) - 0xac00;
-  if (c === '듯' || c === '셈') return `~${c}`;
-  if (code >= 0 && code < 11172 && code % 28 === 16) return '~음/~함/~임'; // 받침 ㅁ: 명사형 끝맺음
+  // 음슴체(~음/~함/~임/~듯/~셈)는 쓰지 않기로 함(사용자 결정 2026-11-27) → 끝맺음 견본에서 뺀다
+  if (c === '듯' || c === '셈') return '';
+  if (code >= 0 && code < 11172 && code % 28 === 16) return '';
   if (ENDING_WORDS.has(c)) return `~${c}`;
   return '명사로 끝내기'; // '그래도 치킨'처럼 낱말로 끝냄
 }
@@ -117,10 +118,11 @@ function computeProfile(room, group, mafia, level, flaw = null) {
     if (/^(나도|ㅇㅈ|맞아|ㄹㅇ|인정)/.test(m.text) || nicks.some((n) => n !== m.nick && m.text.includes(n))) replies++;
   });
   const q = humanCount ? replies / humanCount : 0;
-  // ㅋㅋ와 ㅠㅠ가 한 문장에 같이 붙으면 어색하다 → 하나만
-  let useKK = Math.random() < pKK;
-  let useTT = Math.random() < pTT;
-  if (useKK && useTT) Math.random() < 0.5 ? (useKK = false) : (useTT = false);
+  // ㅋㅋ·ㅎㅎ·ㅠㅠ는 쓰지 않는다(사용자 결정 2026-11-27). 비율 계산은 참고로만 남긴다.
+  void pKK;
+  void pTT;
+  const useKK = false;
+  const useTT = false;
   const reply = chooseReply(room, group, mafia, flaw, q);
   const prof = {
     target,
@@ -135,17 +137,16 @@ function computeProfile(room, group, mafia, level, flaw = null) {
     own: level === 'Lv3' ? mafia.greeting || '' : '',
   };
   const replyLine = {
-    none: '이번엔 누구 말에 반응하지 않고 네 이야기만 바로 말함',
-    react: `이번엔 ${reply.nick} 말에 나온 구체적인 것(음식, 장소, 상황, 말투 등) 하나를 짚어 짧게 반응하고 네 이야기로 이어 감. 친구들처럼 이름을 앞에 붙여도 되고 빼도 됨`,
-    tease: `이번엔 ${reply.nick} 말에 친구끼리 장난치듯 가볍게 딴지 걸거나 놀리고 네 생각을 말함(싸우듯 말지 않기)`,
+    none: '이번에는 누구 말에 반응하지 않고 네 이야기만 바로 말한다.',
+    react: `이번에는 ${reply.nick} 말에 나온 구체적인 것(음식, 장소, 상황, 말투 등) 하나를 짚어 짧게 반응하고 네 이야기로 이어 간다. 이름을 앞에 붙여도 되고 빼도 된다.`,
+    tease: `이번에는 ${reply.nick} 말에 친구끼리 장난치듯 가볍게 딴지 걸고 네 생각을 말한다(싸우듯 말하지 않는다).`,
   }[reply.mode];
   const lines = [
     `목표 길이: ${target}자 안팎`,
-    prof.useKK ? 'ㅋㅋ/ㅎㅎ: 웃기거나 가벼운 내용이면 어울리는 자리에 넣어도 됨(슬픈 내용엔 넣지 않음)' : 'ㅋㅋ/ㅎㅎ: 이번 메시지에 넣지 않음',
-    prof.useTT ? 'ㅠㅠ: 아쉽거나 속상한 내용이면 어울리는 자리에 넣어도 됨' : 'ㅠㅠ: 이번 메시지에 넣지 않음',
-    endings.length ? `끝맺음: 친구들은 주로 ${endings.map((e) => `'${e}'`).join(', ')} 식으로 끝냄. 이 느낌으로 자연스럽게` : '끝맺음은 자유롭게',
-    pQ < 0.15 ? '물음표 거의 안 씀' : '물음표 가끔 씀',
-    pEx < 0.15 ? '느낌표 거의 안 씀' : '느낌표 가끔 씀',
+    'ㅋㅋ·ㅎㅎ·ㅠㅠ 같은 자음·모음 표현은 쓰지 않는다.',
+    `끝맺음: '~했어', '~였어', '~거든', '~같아', '~잖아'처럼 반말로 끝낸다. '~음', '~함', '~임', '~듯' 같은 음슴체로 끝내지 않는다.${endings.filter(Boolean).length ? ` 친구들 끝맺음(${endings.filter(Boolean).map((e) => `'${e}'`).join(', ')}) 느낌을 참고한다.` : ''}`,
+    pQ < 0.15 ? '물음표는 거의 쓰지 않는다.' : '물음표는 가끔 쓴다.',
+    pEx < 0.15 ? '느낌표는 거의 쓰지 않는다.' : '느낌표는 가끔 쓴다.',
     replyLine,
   ];
   if (prof.own) lines.push(`너의 평소 말투: '${prof.own}'와 비슷하게 (모둠 평균보다 우선)`);
@@ -229,6 +230,13 @@ function postCheck(text, profile, group, roundInfo) {
   if (AI_WORDS.test(text)) return 'ai-word';
   // 반말 채팅에 존댓말 끝맺음이 섞이면 바로 눈에 띈다
   if (/(요|니다)[\s.!?~ㅋㅎㅠㅜ]*$/.test(text)) return 'polite';
+  // 음슴체 끝맺음(~음/~함/~임/~됨/~듯/~셈)은 쓰지 않는다
+  {
+    const last = text.replace(/[\s.!?~ㅋㅎㅠㅜ]+$/, '').slice(-1);
+    const code = last ? last.charCodeAt(0) - 0xac00 : -1;
+    if (/[음함임됨듯셈남봄줌옴감짐씀둠]/.test(last)) return 'eumseum'; // 먹음·했음·생각남·느낌 끝 등
+    void code;
+  }
   const prev = [...group.messages.filter((m) => !m.pass).map((m) => m.text), ...roundInfo.examples];
   for (const p of prev) if (hasCommon(text, p, 10)) return 'copy';
   return null;
@@ -243,6 +251,7 @@ function stripOutput(text, nick) {
   t = t.replace(/^["'“”‘’「」『』\s]+|["'“”‘’「」『』\s]+$/g, '');
   t = t.replace(new RegExp(`^(${escapeRe(nick)}|나)\\s*[:：]\\s*`), '');
   t = t.replace(/[^\p{L}\p{N}\s.,!?~'"-]/gu, '');
+  t = t.replace(/\s*[ㅋㅎㅠㅜ]{2,}/g, ''); // ㅋㅋ·ㅠㅠ는 쓰지 않는다
   return t.trim();
 }
 
@@ -337,6 +346,7 @@ function retryHint(why, profile, text = '') {
           ? `${n}자라서 너무 길다. 친구들 메시지처럼 ${profile.target}자 안팎의 짧은 한 줄로, 이야기 하나만 써라.`
           : `${n}자라서 너무 짧다. ${profile.target}자 안팎(${Math.max(4, lo)}~${hi}자)으로 맞춰라.`,
       polite: '존댓말(~요) 말고 친구들처럼 반말 채팅체로 끝내라.',
+      eumseum: "'~음', '~함', '~임', '~듯' 같은 음슴체로 끝내지 말고 '~했어', '~거든', '~같아'처럼 반말로 끝맺어라.",
       broken: '문장 끝이 어색하게 끊겼다. 자연스럽게 끝맺어라.',
       'ai-word': 'AI·로봇·컴퓨터 같은 말은 쓰지 마라.',
       copy: '친구 말이나 예시를 10자 넘게 그대로 따오지 말고, 친구 이름을 부르며 네 말로 바꿔 써라.',
