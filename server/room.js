@@ -63,7 +63,8 @@ function createRoom({ groupCount = 3, settings = {}, gameCfg = [] } = {}) {
     const c = gameCfg[g] || {};
     cfg.push({
       setId: c.setId || defaults['game' + (g + 1)] || content.topicSets().sets[0].id,
-      custom: Array.isArray(c.custom) ? c.custom.map((x) => ({ question: String(x.question || '').slice(0, 80), clue: x.clue })) : null,
+      custom: Array.isArray(c.custom) ? c.custom.map((x) => ({ question: String(x.question || '').slice(0, 80) })) : null,
+      flaw: typeof c.flaw === 'string' && /^[a-z]{2,20}$/.test(c.flaw) ? c.flaw : null, // 교사가 고른 허점(없으면 후보 중 무작위)
     });
   }
   const room = {

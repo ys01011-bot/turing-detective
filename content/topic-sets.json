@@ -6,7 +6,12 @@
       "title": "밸런스 게임: 떡볶이 vs 치킨",
       "question": "밸런스 게임! 평생 한 가지만 먹어야 한다면 떡볶이 vs 치킨? 내 선택과 이유는?",
       "identity": "취향과 그 뒤의 기억, 자기 입장(편들기·반박)",
-      "flaws": ["agree", "pattern", "experience"],
+      "flaws": [
+        "agree",
+        "pattern",
+        "experience",
+        "emotion"
+      ],
       "rounds": [
         {
           "guide": "",
@@ -45,7 +50,11 @@
       "title": "나의 작은 흑역사",
       "question": "지금은 웃으며 말할 수 있는 나의 작은 흑역사(민망했던 순간)는?",
       "identity": "겪은 일, 몸의 느낌(얼굴이 빨개짐), 섞인 마음",
-      "flaws": ["experience", "emotion", "pattern"],
+      "flaws": [
+        "experience",
+        "emotion",
+        "pattern"
+      ],
       "rounds": [
         {
           "guide": "",
@@ -84,7 +93,11 @@
       "title": "하루 동안 투명 인간",
       "question": "딱 하루 투명 인간이 된다면 뭐 하고 싶어?",
       "identity": "욕구와 장난기, 솔직함(모범 답이 아닌 진짜 하고 싶은 것)",
-      "flaws": ["pattern", "agree", "experience"],
+      "flaws": [
+        "pattern",
+        "agree",
+        "experience"
+      ],
       "rounds": [
         {
           "guide": "",
@@ -123,7 +136,11 @@
       "title": "무인도에 세 가지만",
       "question": "무인도에 딱 세 가지만 가져갈 수 있다면? 이유도!",
       "identity": "나에게 소중한 것과 그 이유, 정답이 아닌 나다운 선택",
-      "flaws": ["pattern", "agree", "emotion"],
+      "flaws": [
+        "pattern",
+        "agree",
+        "emotion"
+      ],
       "rounds": [
         {
           "guide": "",
@@ -162,7 +179,11 @@
       "title": "냄새로 떠오르는 기억",
       "question": "어떤 냄새만 맡으면 떠오르는 기억 있어?",
       "identity": "몸과 감각으로 남은 기억(AI에게는 몸이 없다)",
-      "flaws": ["experience", "emotion", "pattern"],
+      "flaws": [
+        "experience",
+        "emotion",
+        "pattern"
+      ],
       "rounds": [
         {
           "guide": "",
@@ -201,7 +222,11 @@
       "title": "다시 태어난다면",
       "question": "다시 태어난다면 무엇으로 태어나고 싶어? (사람, 동물, 물건 다 됨)",
       "identity": "자기 자신에 대한 생각, 좋아하는 것과 싫은 것",
-      "flaws": ["pattern", "agree", "emotion"],
+      "flaws": [
+        "pattern",
+        "agree",
+        "emotion"
+      ],
       "rounds": [
         {
           "guide": "",

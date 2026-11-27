@@ -224,6 +224,8 @@ function postCheck(text, profile, group, roundInfo) {
   if (n < Math.max(4, Math.floor(lo * 0.6)) || n > Math.max(Math.ceil(hi * 1.5), lo + 14)) return 'length';
   // 끝이 띄어 쓴 한 글자 어미로 깨진 문장(예: "들어 줄 어")
   if (/\s[어아요야]$/.test(text.replace(/[\s.!?~ㅋㅎㅠㅜ]+$/, ''))) return 'broken';
+  // 이어지다 끊긴 문장(예: "...이모라고 부르셔서", "...하려고")
+  if (/(어서|아서|셔서|해서|려고|면서)$/.test(text.replace(/[\s.!?~ㅋㅎㅠㅜ]+$/, ''))) return 'broken';
   if (AI_WORDS.test(text)) return 'ai-word';
   // 반말 채팅에 존댓말 끝맺음이 섞이면 바로 눈에 띈다
   if (/(요|니다)[\s.!?~ㅋㅎㅠㅜ]*$/.test(text)) return 'polite';

@@ -60,7 +60,8 @@ function planFlaw(gameCfg, level, rounds, used = []) {
   if (!pool.length) pool = all;
   const fresh = pool.filter((k) => !used.includes(k));
   const cand = fresh.length ? fresh : pool;
-  const id = cand[Math.floor(Math.random() * cand.length)];
+  // 교사가 이 판의 허점을 직접 골랐으면 그것을 쓴다(6분 실연: '마음을 모른다')
+  const id = gameCfg.flaw && all.includes(gameCfg.flaw) ? gameCfg.flaw : cand[Math.floor(Math.random() * cand.length)];
   const n = Math.max(1, rounds);
   const laps = level === 'Lv1' ? Array.from({ length: n }, (_, i) => i + 1) : [1 + Math.floor(Math.random() * n)];
   return { id, laps };

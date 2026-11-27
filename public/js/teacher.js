@@ -174,7 +174,7 @@
     const cfg = R ? R.gameCfg : [];
     const sets = R ? R.sets : null;
     el.innerHTML = `<div class="card stack">
-        <div class="row"><h2 class="grow">${R ? '설정 고치기' : '새 방 만들기'}</h2><button class="btn apricot small" id="demoPreset" type="button" title="1판·1바퀴·턴 20초·투표 60초·밸런스 게임·Lv2·교사 터치">⚡ 6분 실연 설정</button></div>
+        <div class="row"><h2 class="grow">${R ? '설정 고치기' : '새 방 만들기'}</h2><button class="btn apricot small" id="demoPreset" type="button" title="1판·1바퀴·턴 20초·투표 60초·흑역사·허점 「마음을 모른다」·Lv2·교사 터치">⚡ 6분 실연 설정</button></div>
         <div class="form-grid">
           ${R ? '' : `<div><label for="fGroups">모둠 수</label><select id="fGroups">${[1, 2, 3, 4].map((n) => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`}
           ${numField('fSize', '모둠 권장 인원 (3~7, 적어도 시작 가능)', S.groupSize ?? 6, 3, 7)}
@@ -218,6 +218,8 @@
               return `<label>이 판의 질문 <span class="muted small">(바퀴마다 같은 질문을 이어서 이야기해요)</span></label>
                 <div class="small"><b>${esc(set.question || '')}</b></div>
                 ${set.identity ? `<div class="muted small">드러나는 정체성: ${esc(set.identity)}</div>` : ''}
+                <label>AI 허점</label>
+                <select class="cfg-flaw">${['', 'experience', 'emotion', 'agree', 'pattern'].map((k) => `<option value="${k}" ${(c.flaw || '') === k ? 'selected' : ''}>${k ? flawName(k) : '무작위 (아래 후보 중)'}</option>`).join('')}</select>
                 <div class="muted small">AI 허점 후보: ${esc(clues)}<br/>모둠마다 하나를 골라, Lv1은 두 바퀴 모두 뚜렷하게, Lv2·Lv3은 한 바퀴에만 옅게 남겨요.</div>
                 <details ${cu.question ? 'open' : ''}><summary class="title">질문 직접 입력 (선택)</summary>
                   <input class="grow cfg-q" type="text" maxlength="80" style="margin-top:8px" placeholder="${esc(set.question || '')}" value="${esc(cu.question || '')}" />
@@ -228,7 +230,9 @@
         })
         .join('');
       $('gameCfg').querySelectorAll('.cfg-set').forEach((s) => (s.onchange = () => {
-        cfg[Number(s.closest('[data-game]').dataset.game)] = { setId: s.value };
+        const i = Number(s.closest('[data-game]').dataset.game);
+        const fl = s.closest('[data-game]').querySelector('.cfg-flaw');
+        cfg[i] = { setId: s.value, flaw: fl && fl.value ? fl.value : null };
         paint(setsList);
       }));
     };
@@ -251,12 +255,15 @@
       const first = document.querySelector('#gameCfg [data-game="0"]');
       if (first) {
         const sel = first.querySelector('.cfg-set');
-        if (sel && [...sel.options].some((o) => o.value === 'balance')) {
-          sel.value = 'balance';
+        if (sel && [...sel.options].some((o) => o.value === 'blunder')) {
+          sel.value = 'blunder';
           sel.dispatchEvent(new Event('change'));
         }
         const lv = document.querySelector('#gameCfg [data-game="0"] .cfg-lv');
         if (lv) lv.value = 'Lv2';
+        // 대전제 'AI는 사람의 감정을 알 수 없다'가 드러나도록 허점을 '마음을 모른다'로 고정
+        const fl = document.querySelector('#gameCfg [data-game="0"] .cfg-flaw');
+        if (fl) fl.value = 'emotion';
       }
       TD.toast('6분 실연 설정을 넣었어요. 확인하고 저장하세요.');
     };
@@ -286,7 +293,8 @@
     const gameCfg = [...document.querySelectorAll('#gameCfg [data-game]')].map((card) => {
       const q = card.querySelector('.cfg-q');
       const question = q ? q.value.trim() : '';
-      return { setId: card.querySelector('.cfg-set').value, custom: question ? [{ question }] : null };
+      const fl = card.querySelector('.cfg-flaw');
+      return { setId: card.querySelector('.cfg-set').value, custom: question ? [{ question }] : null, flaw: fl && fl.value ? fl.value : null };
     });
     if (R) {
       const r = await act('update-settings', { settings, gameCfg }, '설정을 저장했어요.');
