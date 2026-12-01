@@ -40,11 +40,21 @@ function getSet(id) {
  * 바퀴마다 같은 질문을 이어서 이야기한다(바퀴별로 다른 것은 AI 단서·지시·예시·백업·안내).
  * gameCfg = { setId, custom: [{question}] | null }  ← 교사가 직접 입력한 이 판의 질문
  */
-function getRound(gameCfg, round) {
+function getRound(gameCfg, round, audience = 'kids') {
   const set = getSet(gameCfg.setId);
   const base = set.rounds[Math.min(round - 1, set.rounds.length - 1)];
   const customQ = gameCfg.custom && (gameCfg.custom.find((c) => c && c.question) || {}).question;
-  return { ...base, question: customQ || set.question || base.question, guide: round >= 2 ? base.guide || '' : '' };
+  // 참가자가 대학생(수업 실연)이면 대학생 예시·백업을 쓴다. 없으면 초등 예시를 말투 참고용으로만 쓴다.
+  const adult = audience === 'adult';
+  const hasAdult = adult && Array.isArray(base.examplesAdult) && base.examplesAdult.length > 0;
+  return {
+    ...base,
+    examples: hasAdult ? base.examplesAdult : base.examples,
+    backups: hasAdult && base.backupsAdult && base.backupsAdult.length ? base.backupsAdult : base.backups,
+    examplesNote: adult && !hasAdult ? '(아래 예시는 초등학생 말이다. 말투·길이만 참고하고 내용은 대학생 생활로 새로 써라)\n' : '',
+    question: customQ || set.question || base.question,
+    guide: round >= 2 ? base.guide || '' : '',
+  };
 }
 
 /**

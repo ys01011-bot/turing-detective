@@ -19,6 +19,7 @@
     LOBBY: ['대기실', 'gray'],
     ROLE_REVEAL: ['역할 확인', 'lemon'],
     PLAYING: ['대화 중', 'mint'],
+    DISCUSS: ['의견 나누기', 'sky'],
     VOTING: ['투표 중', 'lilac'],
     RESULT: ['결과', 'apricot'],
     CLOSING: ['정리', 'sky'],
@@ -174,18 +175,21 @@
     const cfg = R ? R.gameCfg : [];
     const sets = R ? R.sets : null;
     el.innerHTML = `<div class="card stack">
-        <div class="row"><h2 class="grow">${R ? '설정 고치기' : '새 방 만들기'}</h2><button class="btn apricot small" id="demoPreset" type="button" title="1판·1바퀴·턴 20초·투표 60초·흑역사·허점 「마음을 모른다」·Lv2·교사 터치">⚡ 6분 실연 설정</button></div>
+        <div class="row"><h2 class="grow">${R ? '설정 고치기' : '새 방 만들기'}</h2><button class="btn apricot small" id="demoPreset" type="button" title="1판·2바퀴·턴 20초·의견 나누기 60초·투표 60초·흑역사·허점 「마음을 모른다」·Lv2·교사 터치·참가자 대학생">⚡ 6분 실연 설정</button></div>
         <div class="form-grid">
           ${R ? '' : `<div><label for="fGroups">모둠 수</label><select id="fGroups">${[1, 2, 3, 4].map((n) => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`}
           ${numField('fSize', '모둠 권장 인원 (3~7, 적어도 시작 가능)', S.groupSize ?? 6, 3, 7)}
           ${numField('fGames', '판 수 (1~3)', S.games ?? 2, 1, 3)}
           ${numField('fRounds', '한 판의 바퀴 수 (1~3)', S.rounds ?? 2, 1, 3)}
           ${numField('fTurn', '턴 제한 시간 (20~60초)', S.turnSec ?? 30, 20, 60)}
+          ${numField('fDiscuss', '의견 나누기 시간 (0~300초, 0이면 교사가 투표 시작)', S.discussSec ?? 60, 0, 300)}
           ${numField('fVote', '투표 시간 (60~180초)', S.voteSec ?? 90, 60, 180)}
           ${numField('fLen', '메시지 최대 길이 (40~150자)', S.maxLen ?? 80, 40, 150)}
           <div class="full row">
             <label>마피아 정하기</label>
-            <select id="fPick"><option value="touch" ${S.mafiaPick !== 'app' ? 'selected' : ''}>교사 터치 (모두 엎드리고 교사가 어깨 터치)</option><option value="app" ${S.mafiaPick === 'app' ? 'selected' : ''}>화면 역할 카드</option></select>
+            <select id="fPick"><option value="touch" ${S.mafiaPick !== 'app' ? 'selected' : ''}>교사 터치 (모두 엎드리면 교사가 등 터치 → 화면에서 체크)</option><option value="app" ${S.mafiaPick === 'app' ? 'selected' : ''}>화면 역할 카드</option></select>
+            <label for="fAud">참가자</label>
+            <select id="fAud"><option value="kids" ${S.audience !== 'adult' ? 'selected' : ''}>초등 6학년 (실제 수업)</option><option value="adult" ${S.audience === 'adult' ? 'selected' : ''}>대학생 자기 모습 그대로 (수업 실연)</option></select>
             <label class="switch"><input type="checkbox" id="fSpell" ${S.spellAI !== false ? 'checked' : ''}/> 맞춤법 자동 보정 (AI 보정)</label>
             <label class="switch muted"><input type="checkbox" id="fChance" ${S.questionChance ? 'checked' : ''}/> 질문 찬스 (선택 기능 · 아직 동작 안 함)</label>
           </div>
@@ -247,9 +251,11 @@
     $('demoPreset').onclick = () => {
       const put = (id, v) => $(id) && ($(id).value = v);
       put('fGames', 1);
-      put('fRounds', 1);
+      put('fRounds', 2);
       put('fTurn', 20);
+      put('fDiscuss', 60);
       put('fVote', 60);
+      put('fAud', 'adult');
       put('fLen', 60);
       put('fPick', 'touch');
       const first = document.querySelector('#gameCfg [data-game="0"]');
@@ -284,6 +290,8 @@
       rounds: +$('fRounds').value,
       turnSec: +$('fTurn').value,
       voteSec: +$('fVote').value,
+      discussSec: +$('fDiscuss').value,
+      audience: $('fAud').value,
       maxLen: +$('fLen').value,
       spellAI: $('fSpell').checked,
       mafiaPick: $('fPick').value,
@@ -367,6 +375,7 @@
         <button class="btn apricot" data-pause-all="${anyPaused ? 0 : 1}" type="button">${anyPaused ? '▶ 전체 다시 시작' : '⏸ 전체 일시정지'}</button>
         ${R.groups.some((g) => g.state === 'RESULT' && g.game < R.settings.games) ? '<button class="btn lilac" data-start="all" type="button">▶ 전체 다음 판</button>' : ''}
         ${R.settings.mafiaPick === 'touch' && R.groups.filter((g) => g.state === 'ROLE_REVEAL').length > 1 ? '<button class="btn mint" data-begin="all" type="button">🙆 모든 모둠 고개 들기</button>' : ''}
+        ${R.groups.filter((g) => g.state === 'DISCUSS').length > 1 ? '<button class="btn lilac" data-openvote="all" type="button">🗳 모든 모둠 투표 시작</button>' : ''}
       </div>
       <div class="groups">${R.groups.map(groupMonitor).join('')}</div>`;
     el.querySelectorAll('.g-log').forEach((l) => {
@@ -375,7 +384,8 @@
     });
     bindCommon(el);
     el.querySelector('[data-pause-all]').onclick = (e) => act('pause', { groupIdx: 'all', paused: e.target.dataset.pauseAll === '1' });
-    el.querySelectorAll('[data-setmafia]').forEach((s) => (s.onchange = () => act('set-mafia', { groupIdx: +s.dataset.setmafia, playerId: s.value }, '터치할 학생을 바꿨어요.')));
+    el.querySelectorAll('[data-setmafia]').forEach((s) => (s.onchange = () => act('set-mafia', { groupIdx: +s.dataset.setmafia, playerId: s.value }, '터치한 학생을 체크했어요.')));
+    el.querySelectorAll('[data-openvote]').forEach((b) => (b.onclick = () => act('open-vote', { groupIdx: b.dataset.openvote === 'all' ? 'all' : +b.dataset.openvote }, '투표를 시작했어요.')));
     el.querySelectorAll('[data-begin]').forEach((b) => (b.onclick = () => act('begin-chat', { groupIdx: b.dataset.begin === 'all' ? 'all' : +b.dataset.begin }, '대화를 시작했어요.')));
     el.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => {
       const g = +b.dataset.g;
@@ -397,19 +407,22 @@
         : '';
       turnBox = `<div class="turn-box"><b>${esc(t.nick)}</b> 차례 (${t.idx + 1}/${t.of})${t.isMafia ? ' <span class="ai-chip">마피아</span>' : ''}${t.sending ? ' · 보내는 중' : ''}${ai}</div>`;
     }
+    if (g.state === 'DISCUSS')
+      turnBox = `<div class="turn-box stack">🗣 모둠이 얼굴을 보며 누가 AI 같은지 의견을 나누는 중이에요.${R.settings.discussSec > 0 ? ' 시간이 끝나면 투표가 시작돼요.' : ''}
+              <div class="row"><button class="btn lilac small" data-openvote="${g.idx}" type="button">🗳 투표 시작 (지목)</button></div></div>`;
     if (g.state === 'VOTING') turnBox = `<div class="turn-box">🗳 투표 ${g.votes}/${g.members.length}명 완료</div>`;
     if (g.state === 'ROLE_REVEAL')
       turnBox =
         R.settings.mafiaPick === 'touch'
-          ? `<div class="turn-box stack">🙈 모두 엎드려 있어요. <b>👆 터치할 학생</b>
-              <div class="row"><select data-setmafia="${g.idx}" aria-label="터치할 학생">${g.members.map((m) => `<option value="${m.id}" ${m.id === g.mafiaId ? 'selected' : ''}>${esc(m.nick)}${m.wasMafia && m.id !== g.mafiaId ? ' (이전 판 마피아)' : ''}</option>`).join('')}</select>
+          ? `<div class="turn-box stack">🙈 모두 엎드려 있어요. 한 학생의 등을 터치한 뒤 <b>👆 그 학생을 체크</b>하세요.
+              <div class="row"><select data-setmafia="${g.idx}" aria-label="터치한 학생">${g.mafiaId ? '' : '<option value="" selected disabled>— 터치한 학생 체크 —</option>'}${g.members.map((m) => `<option value="${m.id}" ${m.id === g.mafiaId ? 'selected' : ''}>${esc(m.nick)}${m.wasMafia && m.id !== g.mafiaId ? ' (이전 판 마피아)' : ''}</option>`).join('')}</select>
               <button class="btn mint small" data-begin="${g.idx}" type="button">🙆 고개 들기 · 대화 시작</button></div></div>`
           : `<div class="turn-box">🃏 역할 확인 ${g.acks}/${g.members.length}명</div>`;
     if (g.state === 'RESULT') {
       const r = g.results[g.game - 1];
       turnBox = r ? `<div class="turn-box">${r.caught ? '<span class="verdict-ok">🎉 검거 성공</span>' : '<span class="verdict-no">🤫 검거 실패</span>'} · 득표 ${r.tally.filter((x) => x.count).map((x) => `${esc(x.nick)} ${x.count}`).join(', ')}${r.lookalike ? ` · 로봇 닮은꼴: ${esc(r.lookalike)}` : ''}</div>` : '';
     }
-    const busy = ['PLAYING', 'VOTING', 'ROLE_REVEAL'].includes(g.state);
+    const busy = ['PLAYING', 'DISCUSS', 'VOTING', 'ROLE_REVEAL'].includes(g.state);
     return `<div class="card gcard ${['mint', 'sky', 'lilac', 'apricot'][g.idx]}">
       <div class="g-title"><h2>${g.idx + 1}모둠</h2>${statePill(g)}<span class="grow"></span>${rem !== null ? `<span class="big-timer">⏱ ${Math.ceil(rem / 1000)}초</span>` : ''}</div>
       ${g.mafiaNick ? `<div><span class="mafia-tag">🤖 마피아: ${esc(g.mafiaNick)}</span> <span class="pill gray small">허점: ${esc(flawPlanText(g.flaw))}</span> <span class="muted small">(교사에게만 보여요)</span></div>` : ''}

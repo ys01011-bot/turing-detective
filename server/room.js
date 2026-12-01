@@ -12,6 +12,8 @@ const DEFAULT_SETTINGS = {
   rounds: 2, // 1~3
   turnSec: 30, // 20~60
   voteSec: 90, // 60~180
+  discussSec: 60, // 0~300 채팅이 끝난 뒤 모둠 의견 나누기. 0이면 교사가 '투표 시작'을 누를 때까지
+  audience: 'kids', // kids: 초등 6학년(실제 수업) | adult: 대학생(수업 실연, 참가자가 자기 모습 그대로 씀) → AI가 맡는 사람
   maxLen: 80, // 40~150
   levels: ['Lv2', 'Lv3', 'Lv3'],
   questionChance: false, // 12장 선택 기능 — 자리만
@@ -39,6 +41,8 @@ function sanitizeSettings(s = {}) {
     rounds: clamp(s.rounds, 1, 3, d.rounds),
     turnSec: clamp(s.turnSec, 20, 60, d.turnSec),
     voteSec: clamp(s.voteSec, 60, 180, d.voteSec),
+    discussSec: clamp(s.discussSec, 0, 300, d.discussSec),
+    audience: s.audience === 'adult' ? 'adult' : 'kids',
     maxLen: clamp(s.maxLen, 40, 150, d.maxLen),
     levels: [lv(levels[0], 'Lv2'), lv(levels[1], 'Lv3'), lv(levels[2], 'Lv3')],
     questionChance: !!s.questionChance,
@@ -93,7 +97,7 @@ function newGroup(idx) {
   return {
     idx,
     playerIds: [], // 자리(입장) 순서
-    state: 'LOBBY', // LOBBY | ROLE_REVEAL | PLAYING | VOTING | RESULT | CLOSING
+    state: 'LOBBY', // LOBBY | ROLE_REVEAL | PLAYING | DISCUSS | VOTING | RESULT | CLOSING
     game: 0,
     round: 0,
     turnIdx: 0,
@@ -202,6 +206,7 @@ function studentState(room, p) {
       maxLen: room.settings.maxLen,
       turnSec: room.settings.turnSec,
       voteSec: room.settings.voteSec,
+      discussSec: room.settings.discussSec,
       games: room.settings.games,
       rounds: room.settings.rounds,
       mafiaPick: room.settings.mafiaPick,

@@ -136,7 +136,7 @@ async function main() {
   await new Promise((res) => t.on('connect', res));
   const auth = await t.emitWithAck('teacher-auth', { pin: PIN });
   if (!auth.ok) throw new Error('PIN 오류');
-  const created = await t.emitWithAck('create-room', { groupCount: GROUPS, settings: { games: GAMES, turnSec: 20, voteSec: 60 } });
+  const created = await t.emitWithAck('create-room', { groupCount: GROUPS, settings: { games: GAMES, turnSec: 20, voteSec: 60, discussSec: 0 } });
   const code = created.code;
   log('방 만듦', code);
   const bots = [];
@@ -149,8 +149,18 @@ async function main() {
     const R = room;
     if (R && R.settings.mafiaPick === 'touch') {
       await sleep(800);
+      log('앱이 미리 고르지 않음', room.groups.every((g) => !g.mafiaId) ? '통과' : '실패');
+      const b0 = await t.emitWithAck('begin-chat', { code, groupIdx: 'all' });
+      log('체크 전 고개 들기 거절', !b0.ok && room.groups.every((g) => g.state === 'ROLE_REVEAL') ? '통과' : '실패 ' + JSON.stringify(b0));
+      // 교사가 모둠마다 등을 터치한 학생을 체크(1모둠은 한 번 바꿔 봄)
+      for (const g of room.groups) {
+        const fresh = g.members.filter((m) => !m.wasMafia);
+        const pickM = fresh[(game + g.idx) % fresh.length] || g.members[0];
+        await t.emitWithAck('set-mafia', { code, groupIdx: g.idx, playerId: pickM.id });
+      }
+      await sleep(300);
       const g0 = room.groups[0];
-      const other = g0.members.find((m) => m.id !== g0.mafiaId && !m.wasMafia);
+      const other = g0.members.find((m) => m.id !== g0.mafiaId && (!m.wasMafia || m.id === g0.mafiaId));
       if (other) {
         const sm = await t.emitWithAck('set-mafia', { code, groupIdx: 0, playerId: other.id });
         await sleep(300);
@@ -168,10 +178,19 @@ async function main() {
       }, 6000);
     }
     const t0 = Date.now();
+    let discussSeen = false;
     while (!room || !room.groups.every((g) => g.state === 'RESULT' && g.game === game)) {
       await sleep(1000);
+      // 채팅이 끝난 모둠은 의견 나누기(0초 = 교사 시작) → 교사가 투표 시작
+      for (const g of room.groups.filter((x) => x.state === 'DISCUSS')) {
+        discussSeen = true;
+        await t.emitWithAck('open-vote', { code, groupIdx: g.idx });
+      }
       if (Date.now() - t0 > 10 * 60 * 1000) throw new Error('시간 초과');
     }
+    log('의견 나누기 → 교사 투표 시작', discussSeen ? '통과' : '실패');
+    const firstAI = room.groups.filter((g) => (g.messages.find((m) => m.game === game) || {}).isAI).length;
+    log('AI가 첫 순서로 말하지 않음', firstAI === 0 ? '통과' : '실패 ' + firstAI);
     for (const g of room.groups) {
       const res = g.results[game - 1];
       log(`  ${g.idx + 1}모둠: 마피아=${res.mafiaNick} 검거=${res.caught} 득표=${res.tally.map((x) => x.nick + ':' + x.count).join(' ')} 메시지=${g.messages.filter((m) => m.game === game).length}개 AI=${res.aiMessageIds.length}개`);

@@ -79,12 +79,18 @@ function startGame(room, g) {
   if (g.game >= room.settings.games) return { ok: false, msg: `${g.idx + 1}모둠은 모든 판을 마쳤어요.` };
   if (g.playerIds.length < 3) return { ok: false, msg: `${g.idx + 1}모둠 인원이 3명보다 적어요.` };
   g.game += 1;
-  // 이번 수업에서 이미 마피아였던 사람 제외
-  let pool = g.playerIds.filter((id) => !g.pastMafia.has(id));
-  if (!pool.length) pool = [...g.playerIds];
-  g.mafiaId = pool[Math.floor(Math.random() * pool.length)];
-  g.pastMafia.add(g.mafiaId);
-  g.mafiaGames = (g.mafiaGames || []).concat(g.mafiaId);
+  if (room.settings.mafiaPick === 'touch') {
+    // 터치 지정: 모두 엎드리면 교사가 한 학생의 등을 터치하고, 교사 화면에서 그 학생을 체크한다(앱이 미리 고르지 않음)
+    g.mafiaId = null;
+    g.mafiaGames = (g.mafiaGames || []).concat(null);
+  } else {
+    // 이번 수업에서 이미 마피아였던 사람 제외
+    let pool = g.playerIds.filter((id) => !g.pastMafia.has(id));
+    if (!pool.length) pool = [...g.playerIds];
+    g.mafiaId = pool[Math.floor(Math.random() * pool.length)];
+    g.pastMafia.add(g.mafiaId);
+    g.mafiaGames = (g.mafiaGames || []).concat(g.mafiaId);
+  }
   // 이번 판 AI의 의도적 허점(지도서의 AI 한계). 교사 화면에만 보인다.
   g.pastFlaws = g.pastFlaws || [];
   try {
@@ -106,7 +112,7 @@ function startGame(room, g) {
   return { ok: true };
 }
 
-/** 터치 지정: 교사가 터치할 학생을 바꾼다(엎드린 동안만) */
+/** 터치 지정: 교사가 터치한 학생을 체크한다(엎드린 동안만, 바꿀 수도 있음) */
 function setMafia(room, g, playerId) {
   if (g.state !== 'ROLE_REVEAL') return { ok: false, msg: '엎드려 있는 동안에만 바꿀 수 있어요.' };
   if (!g.playerIds.includes(playerId)) return { ok: false, msg: '이 모둠 학생이 아니에요.' };
@@ -122,6 +128,7 @@ function setMafia(room, g, playerId) {
 /** 터치 지정: '고개 들기' → 대화 시작 */
 function beginChat(room, g) {
   if (g.state !== 'ROLE_REVEAL') return { ok: false, msg: `${g.idx + 1}모둠은 엎드리기 단계가 아니에요.` };
+  if (!g.mafiaId) return { ok: false, msg: `${g.idx + 1}모둠: 터치한 학생을 먼저 체크해 주세요.` };
   startPlaying(room, g);
   return { ok: true };
 }
@@ -141,6 +148,8 @@ function startPlaying(room, g) {
   const n = g.playerIds.length;
   const shift = (g.game - 1) % n; // 판마다 시작하는 사람을 한 칸씩
   g.order = g.playerIds.slice(shift).concat(g.playerIds.slice(0, shift));
+  // AI가 맨 처음 말하면 기댈 앞 대화가 없어 예시를 흉내 낸 듯한 문장이 나온다 → 둘째 순서로 바꾼다
+  if (g.order.length > 1 && g.order[0] === g.mafiaId) [g.order[0], g.order[1]] = [g.order[1], g.order[0]];
   g.state = 'PLAYING';
   g.round = 1;
   g.turnIdx = 0;
@@ -303,7 +312,7 @@ function publish(room, g, turn, { text, isAI = false, pass = false, source, orig
 }
 
 function endRound(room, g) {
-  if (g.round >= room.settings.rounds) return startVoting(room, g);
+  if (g.round >= room.settings.rounds) return startDiscuss(room, g);
   g.round += 1;
   g.turnIdx = 0;
   startTurn(room, g);
@@ -387,8 +396,25 @@ async function forceBackup(room, g) {
   return { ok: true };
 }
 
-// ── 투표 ─────────────────────────────────────────
+// ── 의견 나누기 → 투표 ─────────────────────────────
+/** 채팅이 끝나면 모둠이 얼굴을 보고 누가 AI 같은지 의견을 나눈다. discussSec 이 지나거나 교사가 '투표 시작'을 누르면 투표 */
+function startDiscuss(room, g) {
+  clearTimer(g);
+  g.state = 'DISCUSS';
+  g.turn = null;
+  const sec = room.settings.discussSec;
+  if (sec > 0) setTimer(g, sec * 1000, () => startVoting(room, g));
+  update(room, g);
+}
+
+function openVote(room, g) {
+  if (!g || g.state !== 'DISCUSS') return { ok: false, msg: '의견 나누기 중인 모둠이 아니에요.' };
+  startVoting(room, g);
+  return { ok: true };
+}
+
 function startVoting(room, g) {
+  if (g.state !== 'DISCUSS') return;
   g.state = 'VOTING';
   g.turn = null;
   g.votes = new Map();
@@ -466,7 +492,7 @@ function finishVoting(room, g) {
   g.state = 'RESULT';
   update(room, g);
   // 진행 중인 모둠이 없으면 방 전체 근거를 한 번에 분류
-  const busy = room.groups.some((x) => ['ROLE_REVEAL', 'PLAYING', 'VOTING'].includes(x.state));
+  const busy = room.groups.some((x) => ['ROLE_REVEAL', 'PLAYING', 'DISCUSS', 'VOTING'].includes(x.state));
   if (!busy) classifyRoom(room).then(() => hub.emitTeacher(room));
 }
 
@@ -552,6 +578,7 @@ module.exports = {
   startGame,
   setMafia,
   beginChat,
+  openVote,
   ackRole,
   onTyping,
   send,

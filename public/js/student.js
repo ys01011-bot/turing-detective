@@ -172,7 +172,7 @@
     if (!S) return;
     const g = S.group;
     if (g.state === 'CLOSING' || S.room.phase === 'CLOSING') return renderClosing();
-    ({ LOBBY: renderLobby, ROLE_REVEAL: renderRole, PLAYING: renderChat, VOTING: renderVote, RESULT: renderResult }[g.state] || renderLobby)();
+    ({ LOBBY: renderLobby, ROLE_REVEAL: renderRole, PLAYING: renderChat, DISCUSS: renderDiscuss, VOTING: renderVote, RESULT: renderResult }[g.state] || renderLobby)();
     $('pausedBanner').classList.toggle('hidden', !g.paused);
   }
 
@@ -472,6 +472,14 @@
 
   // ── S5 투표 ───────────────────────────────────
   $('voteMascot').innerHTML = TD.turingi('think', 100);
+  // ── 의견 나누기(채팅이 끝난 뒤, 투표 전) ─────────────
+  function renderDiscuss() {
+    show('s-discuss');
+    $('discussMafia').classList.toggle('hidden', S.me.role !== 'mafia');
+    $('discussNext').textContent = S.room.discussSec > 0 ? '시간이 끝나면 AI라고 생각하는 친구 한 명을 지목해 투표해요.' : '선생님이 투표를 시작하면 AI라고 생각하는 친구 한 명을 지목해요.';
+    renderMessages($('discussReview'), S.group.messages);
+  }
+
   function renderVote() {
     const first = lastScreen !== 's-vote';
     show('s-vote');
@@ -650,6 +658,7 @@
     const rem = remaining();
     if (lastScreen === 's-chat') paintTimer($('chatTimer'), rem, S.room.turnSec * 1000);
     if (lastScreen === 's-vote') paintTimer($('voteTimer'), rem, S.room.voteSec * 1000);
+    if (lastScreen === 's-discuss') paintTimer($('discussTimer'), rem, (S.room.discussSec || 60) * 1000);
   }, 250);
   function paintTimer(el, rem, total) {
     if (rem === null) {

@@ -17,7 +17,7 @@ const check = (name, ok, extra = '') => {
   t.on('room-state', (r) => (R = r));
   await new Promise((r) => t.on('connect', r));
   await t.emitWithAck('teacher-auth', { pin: PIN });
-  const { code } = await t.emitWithAck('create-room', { groupCount: 1, settings: { turnSec: 20, voteSec: 60, rounds: 1, games: 1, mafiaPick: 'app' } });
+  const { code } = await t.emitWithAck('create-room', { groupCount: 1, settings: { turnSec: 20, voteSec: 60, discussSec: 0, rounds: 1, games: 1, mafiaPick: 'app' } });
   // 학생 3명 (아무것도 보내지 않음)
   const kids = [];
   for (const nick of ['가람', '나래', '다온']) {
@@ -77,7 +77,14 @@ const check = (name, ok, extra = '') => {
     await t.emitWithAck('skip-turn', { code, groupIdx: 0 });
     await sleep(300);
   }
-  check('바퀴 끝 → 투표', g().state === 'VOTING');
+  check('바퀴 끝 → 의견 나누기', g().state === 'DISCUSS');
+  const early = await kids[0].s.emitWithAck('vote', { targetId: kids[1].id, reason: '의견 나누기 중 투표' });
+  check('의견 나누기 중에는 투표 막기', !early.ok);
+  await sleep(500);
+  check('의견 나누기 0초 → 교사가 시작할 때까지 기다림', g().state === 'DISCUSS');
+  const ov = await t.emitWithAck('open-vote', { code, groupIdx: 0 });
+  await sleep(300);
+  check('교사 투표 시작 → 투표', ov.ok && g().state === 'VOTING');
   const v = await kids[0].s.emitWithAck('vote', { targetId: kids[0].id, reason: '나를 고르기' });
   check('자기 자신 투표 막기', !v.ok);
   const v2 = await kids[0].s.emitWithAck('vote', { targetId: kids[1].id, reason: '짧' });

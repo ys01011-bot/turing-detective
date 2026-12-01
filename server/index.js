@@ -336,14 +336,29 @@ io.on('connection', (socket) => {
     T(
       needRoom((room, data) => {
         let n = 0;
-        for (const g of groupsOf(room, data)) if (g.state === 'ROLE_REVEAL' && G.beginChat(room, g).ok) n++;
-        return n ? { ok: true } : { ok: false, msg: '엎드려 있는 모둠이 없어요.' };
+        const waiting = groupsOf(room, data).filter((g) => g.state === 'ROLE_REVEAL');
+        if (!waiting.length) return { ok: false, msg: '엎드려 있는 모둠이 없어요.' };
+        const unchecked = waiting.filter((g) => !g.mafiaId).map((g) => `${g.idx + 1}모둠`);
+        for (const g of waiting) if (g.mafiaId && G.beginChat(room, g).ok) n++;
+        if (unchecked.length) return { ok: false, msg: `${unchecked.join(', ')}: 터치한 학생을 먼저 체크해 주세요.${n ? ` (${n}개 모둠은 시작했어요)` : ''}` };
+        return { ok: true };
       })
     )
   );
   socket.on('redo-turn', T(needRoom((room, data) => G.redoTurn(room, room.groups[data.groupIdx]))));
   socket.on('skip-turn', T(needRoom((room, data) => G.skipTurn(room, room.groups[data.groupIdx]))));
   socket.on('force-backup', T(needRoom((room, data) => G.forceBackup(room, room.groups[data.groupIdx]))));
+  // 의견 나누기 → 투표 시작(한 모둠 또는 'all')
+  socket.on(
+    'open-vote',
+    T(
+      needRoom((room, data) => {
+        let n = 0;
+        for (const g of groupsOf(room, data)) if (G.openVote(room, g).ok) n++;
+        return n ? { ok: true } : { ok: false, msg: '의견 나누기 중인 모둠이 없어요.' };
+      })
+    )
+  );
   socket.on(
     'end-vote',
     T(

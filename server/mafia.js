@@ -158,7 +158,7 @@ function computeProfile(room, group, mafia, level, flaw = null) {
 function selfText(group, mafia) {
   const mine = group.messages.filter((m) => !m.pass && isMe(m, mafia));
   const lines = [];
-  if (mafia.greeting) lines.push(`- 네 입장 인사: "${mafia.greeting}" (이 인사를 쓴 아이의 기분·관심사와 어울리게)`);
+  if (mafia.greeting) lines.push(`- 네 입장 인사: "${mafia.greeting}" (이 인사를 쓴 사람의 기분·관심사와 어울리게)`);
   for (const m of mine) {
     const tag = m.game < group.game ? `이전 판 ${m.round}바퀴` : `${m.round}바퀴`;
     lines.push(`- 네가 ${tag}에 한 말: "${m.text}"`);
@@ -184,8 +184,14 @@ function exampleText(ex, group, room, mafia) {
 
 function buildPrompt(room, group, mafia, roundInfo, level, profile, directive) {
   const P = content.prompts();
-  const examples = roundInfo.examples.map((e) => '- ' + exampleText(e, group, room, mafia)).join('\n');
+  const examples = (roundInfo.examplesNote || '') + roundInfo.examples.map((e) => '- ' + exampleText(e, group, room, mafia)).join('\n');
+  const personas = P.personas || {};
+  const who = personas[room.settings.audience] || personas.kids || { persona: '초등학교 6학년 학생', ageNote: '', scenes: '흔한 학교·동네 장면', who: '실제 6학년이' };
   const system = fill(P.mafiaSystem, {
+    persona: who.persona,
+    ageNote: who.ageNote || '',
+    scenes: who.scenes,
+    who: who.who,
     nick: mafia.nick,
     game: group.game,
     round: group.round,
@@ -216,6 +222,23 @@ function hasCommon(a, b, k) {
   return false;
 }
 
+/**
+ * 글자 수에 맞추다 문장 중간에서 끊긴 메시지(예: "…국물 쏟아서 그날", "…크게 불러서 애").
+ * 반말 끝맺음은 대개 받침 없는 글자(어·아·지·네·다·래…)로 끝난다. 받침으로 끝나면 흔한 끝말(걸·군·든·줄·대박·인정·최악·응)만 통과,
+ * 마지막 낱말이 한 글자면 흔한 한 글자 끝말(뭐·왜·나·봐·해…)만 통과시킨다. (음슴체 끝은 아래 eumseum 점검이 따로 잡는다)
+ */
+function cutOff(text) {
+  const core = text.replace(/[\s.,!?~ㅋㅎㅠㅜ]+$/, '');
+  const last = core.slice(-1);
+  const code = last ? last.charCodeAt(0) - 0xac00 : -1;
+  if (code < 0 || code >= 11172) return false;
+  if (code % 28 !== 0 && !/[걸군든줄박악정응엉음함임됨듯셈남봄줌옴감짐씀둠]/.test(last)) return true;
+  const words = core.split(/\s+/);
+  const w = words[words.length - 1];
+  if (words.length > 1 && [...w].length === 1 && !/[뭐왜나너다와봐해돼줘네지래걔게거까야어아자줄걸군응엉]/.test(w)) return true;
+  return false;
+}
+
 /** 6.5 사후 점검 — 문제가 있으면 이유 문자열, 없으면 null */
 function postCheck(text, profile, group, roundInfo) {
   const n = len(text);
@@ -227,6 +250,7 @@ function postCheck(text, profile, group, roundInfo) {
   if (/\s[어아요야]$/.test(text.replace(/[\s.!?~ㅋㅎㅠㅜ]+$/, ''))) return 'broken';
   // 이어지다 끊긴 문장(예: "...이모라고 부르셔서", "...하려고")
   if (/(어서|아서|셔서|해서|려고|면서)$/.test(text.replace(/[\s.!?~ㅋㅎㅠㅜ]+$/, ''))) return 'broken';
+  if (cutOff(text)) return 'broken';
   if (AI_WORDS.test(text)) return 'ai-word';
   // 반말 채팅에 존댓말 끝맺음이 섞이면 바로 눈에 띈다
   if (/(요|니다)[\s.!?~ㅋㅎㅠㅜ]*$/.test(text)) return 'polite';
@@ -295,7 +319,7 @@ async function callWithRetry(room, prompt, roundInfo) {
  */
 async function generateMafiaMessage(room, group, mafia, opts = {}) {
   const t0 = Date.now();
-  const roundInfo = content.getRound(room.gameCfg[group.game - 1], group.round);
+  const roundInfo = content.getRound(room.gameCfg[group.game - 1], group.round, room.settings.audience);
   const level = levelFor(room, group.game);
   // 지도서의 AI 한계 중 이번 판에 정한 허점을, 정해진 바퀴에만 옅게 남긴다(content/flaws.json)
   const { flaw, directive } = content.flawDirective(group.flaw, group.round, level);
@@ -355,4 +379,4 @@ function retryHint(why, profile, text = '') {
   );
 }
 
-module.exports = { generateMafiaMessage, computeProfile, buildPrompt, postCheck, applyProfile };
+module.exports = { generateMafiaMessage, computeProfile, buildPrompt, postCheck, applyProfile, cutOff };
