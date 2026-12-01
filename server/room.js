@@ -13,6 +13,7 @@ const DEFAULT_SETTINGS = {
   turnSec: 30, // 20~60
   voteSec: 90, // 60~180
   discussSec: 60, // 0~300 채팅이 끝난 뒤 모둠 의견 나누기. 0이면 교사가 '투표 시작'을 누를 때까지
+  voteMode: 'teacher', // teacher: 얼굴 보고 손가락 지목 → 교사가 결과 체크(기본) | app: 앱에서 투표·근거 입력
   audience: 'kids', // kids: 초등 6학년(실제 수업) | adult: 대학생(수업 실연, 참가자가 자기 모습 그대로 씀) → AI가 맡는 사람
   maxLen: 80, // 40~150
   levels: ['Lv2', 'Lv3', 'Lv3'],
@@ -43,6 +44,7 @@ function sanitizeSettings(s = {}) {
     voteSec: clamp(s.voteSec, 60, 180, d.voteSec),
     discussSec: clamp(s.discussSec, 0, 300, d.discussSec),
     audience: s.audience === 'adult' ? 'adult' : 'kids',
+    voteMode: s.voteMode === 'app' ? 'app' : 'teacher',
     maxLen: clamp(s.maxLen, 40, 150, d.maxLen),
     levels: [lv(levels[0], 'Lv2'), lv(levels[1], 'Lv3'), lv(levels[2], 'Lv3')],
     questionChance: !!s.questionChance,
@@ -207,6 +209,7 @@ function studentState(room, p) {
       turnSec: room.settings.turnSec,
       voteSec: room.settings.voteSec,
       discussSec: room.settings.discussSec,
+      voteMode: room.settings.voteMode,
       games: room.settings.games,
       rounds: room.settings.rounds,
       mafiaPick: room.settings.mafiaPick,
@@ -285,6 +288,10 @@ function studentResult(room, g, r, p) {
     tally: r.tally,
     votes: r.votes,
     lookalike: r.lookalike,
+    byTeacher: !!r.byTeacher,
+    pointedId: r.pointedId || null,
+    pointedNick: r.pointedNick || null,
+    reasonNote: r.reasonNote || null,
     myDelta: r.deltas[p.id] || 0,
     scores: g.playerIds.map((id) => ({ id, nick: room.players.get(id).nick, score: room.players.get(id).score })).sort((a, b) => b.score - a.score),
     isLast: g.game >= room.settings.games,

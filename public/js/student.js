@@ -476,7 +476,12 @@
   function renderDiscuss() {
     show('s-discuss');
     $('discussMafia').classList.toggle('hidden', S.me.role !== 'mafia');
-    $('discussNext').textContent = S.room.discussSec > 0 ? '시간이 끝나면 AI라고 생각하는 친구 한 명을 지목해 투표해요.' : '선생님이 투표를 시작하면 AI라고 생각하는 친구 한 명을 지목해요.';
+    $('discussNext').textContent =
+      S.room.voteMode !== 'app'
+        ? '이야기가 끝나면 선생님 신호에 맞춰 AI라고 생각하는 친구를 모두 함께 손가락으로 가리켜요. 결과는 선생님이 체크해요.'
+        : S.room.discussSec > 0
+          ? '시간이 끝나면 AI라고 생각하는 친구 한 명을 지목해 투표해요.'
+          : '선생님이 투표를 시작하면 AI라고 생각하는 친구 한 명을 지목해요.';
     renderMessages($('discussReview'), S.group.messages);
   }
 
@@ -530,14 +535,25 @@
     $('revealVerdict').className = 'title verdict ' + (r.caught ? 'ok' : 'no');
     $('myDelta').textContent = (r.myDelta >= 0 ? '+' : '') + r.myDelta;
     $('myScore').textContent = S.me.score;
-    $('lookalike').innerHTML = r.lookalike ? `<span class="badge">🤖 로봇 닮은꼴: ${esc(r.lookalike)}</span><p class="muted small">사람인데 표를 가장 많이 받았어요. 왜 AI처럼 보였을까?</p>` : '';
+    $('lookalike').innerHTML = r.lookalike ? `<span class="badge">🤖 로봇 닮은꼴: ${esc(r.lookalike)}</span><p class="muted small">사람인데 ${r.byTeacher ? 'AI로 지목받았어요' : '표를 가장 많이 받았어요'}. 왜 AI처럼 보였을까?</p>` : '';
+    $('tally').previousElementSibling.textContent = r.byTeacher ? '👉 지목 결과' : '🗳 득표 결과';
+    $('voteReasons').previousElementSibling.textContent = r.byTeacher ? '💬 모둠이 말한 근거' : '💬 친구들의 근거';
     const max = Math.max(1, ...r.tally.map((t) => t.count));
     $('tally').innerHTML = r.tally
       .map((t) => `<div class="tally-row"><span class="name">${esc(t.nick)}${t.id === r.mafiaId ? ' 🤖' : ''}</span><div class="tally-bar ${t.id === r.mafiaId ? 'mafia' : ''}" style="width:${(t.count / max) * 70}%"></div><b>${t.count}표</b></div>`)
       .join('');
     const aiMsgs = S.group.messages.filter((m) => r.aiMessageIds.includes(m.id));
     $('aiMsgs').innerHTML = aiMsgs.length ? aiMsgs.map((m) => bubbleHtml(m.nick, `${m.round}바퀴: ${m.text}`, 'ai-reveal')).join('') : '<p class="muted">이번 판에는 AI 메시지가 없었어요 (모두 패스).</p>';
-    $('voteReasons').innerHTML = r.votes
+    if (r.byTeacher) {
+      $('tally').innerHTML = r.pointedNick
+        ? `<p class="title">모둠이 지목한 친구: <b>${esc(r.pointedNick)}</b>${r.pointedId === r.mafiaId ? ' 🤖 ✔' : ''}</p>`
+        : '<p class="muted">이번 판은 한 명으로 모이지 않았어요 (지목 없음·동점).</p>';
+    }
+    $('voteReasons').innerHTML = r.byTeacher
+      ? r.reasonNote
+        ? `<div class="reason ${r.caught ? 'hit' : ''}"><span>${esc(r.reasonNote)}</span></div>`
+        : '<p class="muted">근거는 모둠에서 얼굴을 보며 말로 나눴어요.</p>'
+      : r.votes
       .map((v) =>
         v.abstain
           ? `<div class="reason"><b>${esc(v.voterNick)}</b> <span class="muted">기권</span></div>`

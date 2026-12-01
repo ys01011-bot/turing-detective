@@ -17,7 +17,7 @@ const check = (name, ok, extra = '') => {
   t.on('room-state', (r) => (R = r));
   await new Promise((r) => t.on('connect', r));
   await t.emitWithAck('teacher-auth', { pin: PIN });
-  const { code } = await t.emitWithAck('create-room', { groupCount: 1, settings: { turnSec: 20, voteSec: 60, discussSec: 0, rounds: 1, games: 1, mafiaPick: 'app' } });
+  const { code } = await t.emitWithAck('create-room', { groupCount: 1, settings: { turnSec: 20, voteSec: 60, discussSec: 0, rounds: 1, games: 1, mafiaPick: 'app', voteMode: 'app' } });
   // 학생 3명 (아무것도 보내지 않음)
   const kids = [];
   for (const nick of ['가람', '나래', '다온']) {

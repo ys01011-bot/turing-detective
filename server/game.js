@@ -403,12 +403,68 @@ function startDiscuss(room, g) {
   g.state = 'DISCUSS';
   g.turn = null;
   const sec = room.settings.discussSec;
-  if (sec > 0) setTimer(g, sec * 1000, () => startVoting(room, g));
+  // 교사 체크(기본): 의견 나누기·손가락 지목은 얼굴을 맞대고 하고, 교사가 결과를 체크한다. 시간은 안내용으로만 센다.
+  const byTeacher = room.settings.voteMode !== 'app';
+  if (sec > 0) setTimer(g, sec * 1000, () => (byTeacher ? update(room, g) : startVoting(room, g)));
   update(room, g);
+}
+
+/**
+ * 교사 체크: 모둠이 손가락으로 지목한 학생(없거나 동점이면 null)과, 모둠이 말한 근거(선택)를 교사가 넣는다.
+ * 점수: 검거 성공이면 사람 모두 +2, 실패면 마피아 +3.
+ */
+function setVerdict(room, g, { targetId = null, reason = '' } = {}) {
+  if (!g || g.state !== 'DISCUSS') return { ok: false, msg: '의견 나누기 중인 모둠이 아니에요.' };
+  if (targetId && !g.playerIds.includes(targetId)) return { ok: false, msg: '이 모둠 학생이 아니에요.' };
+  clearTimer(g);
+  const nick = (id) => room.players.get(id)?.nick || '(나간 친구)';
+  const caught = !!targetId && targetId === g.mafiaId;
+  const deltas = {};
+  for (const id of g.playerIds) {
+    const d = id === g.mafiaId ? (caught ? 0 : 3) : caught ? 2 : 0;
+    deltas[id] = d;
+    const p = room.players.get(id);
+    if (p) p.score += d;
+  }
+  const why = String(reason || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  g.results[g.game - 1] = {
+    game: g.game,
+    mafiaId: g.mafiaId,
+    mafiaNick: nick(g.mafiaId),
+    caught,
+    byTeacher: true,
+    pointedId: targetId || null,
+    pointedNick: targetId ? nick(targetId) : null,
+    reasonNote: why || null,
+    aiMessageIds: g.messages.filter((m) => m.game === g.game && m.isAI).map((m) => m.id),
+    tally: [],
+    votes: [],
+    lookalike: targetId && targetId !== g.mafiaId ? nick(targetId) : null,
+    deltas,
+  };
+  if (len(why) >= 2) {
+    room.evidence.push({
+      id: newId('r'),
+      game: g.game,
+      groupIdx: g.idx,
+      voterNick: `${g.idx + 1}모둠`,
+      targetNick: targetId ? nick(targetId) : '(지목 없음)',
+      targetWasMafia: caught,
+      reason: why,
+      label: null,
+      best: false,
+    });
+  }
+  g.state = 'RESULT';
+  update(room, g);
+  const busy = room.groups.some((x) => ['ROLE_REVEAL', 'PLAYING', 'DISCUSS', 'VOTING'].includes(x.state));
+  if (!busy) classifyRoom(room).then(() => hub.emitTeacher(room));
+  return { ok: true };
 }
 
 function openVote(room, g) {
   if (!g || g.state !== 'DISCUSS') return { ok: false, msg: '의견 나누기 중인 모둠이 아니에요.' };
+  if (room.settings.voteMode !== 'app') return { ok: false, msg: '지목은 교사 체크 방식이에요. 지목된 학생을 체크해 주세요.' };
   startVoting(room, g);
   return { ok: true };
 }
@@ -579,6 +635,7 @@ module.exports = {
   setMafia,
   beginChat,
   openVote,
+  setVerdict,
   ackRole,
   onTyping,
   send,

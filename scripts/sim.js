@@ -1,6 +1,8 @@
 // 시험용 봇: 교사 1 + 모둠마다 학생 봇을 붙여 정해진 판 수를 끝까지 진행한다.
 // 사용: npm run sim -- --groups 4 --players 6 --games 2
 //       npm run sim -- --code 123456 --group 0 --players 5   (이미 있는 방의 한 모둠에 봇만 넣기)
+//         --adult  대학생 실연용 문장  --smart  AI로 앞 대화를 읽고 사람처럼 이어 말하기(봇 차례마다 실제 AI 호출 1회)
+//         --url https://...  배포 서버에 넣기
 require('dotenv').config();
 const { io } = require('socket.io-client');
 
@@ -26,6 +28,46 @@ const LINES = [
   '친구 시험 잘 봤을 때 나도 기뻤는데 솔직히 좀 부러웠음',
   '서로 거짓말 안 하는 거? 그게 제일 중요함',
 ];
+// --adult: 대학생 실연용 흑역사 문장
+if (args.adult) LINES.splice(0, LINES.length,
+  '교생 실습 때 판서하다가 맞춤법 틀렸는데 애들이 먼저 알려 줘서 얼굴 뜨거웠어',
+  '과 단톡방에 답장 잘못 올려서 바로 지웠는데 이미 다 읽음 ㅋㅋ',
+  '지하철에서 졸다가 옆 사람 어깨에 기댔는데 깨 보니까 모르는 아저씨였어',
+  '엠티 노래방에서 음이탈 크게 나서 그 뒤로 별명 생김',
+  '그거 진짜 레전드다 ㅋㅋ 나였으면 바로 휴학했어',
+  '카페에서 내 이름인 줄 알고 음료 받았는데 남의 거였어 그 사람이랑 눈 마주침',
+  '조별 과제 발표 때 슬라이드 넘긴다는 게 노트북 화면을 꺼 버림 다들 정적',
+  '아까 그 얘기 들으니까 나도 생각났는데 나는 버스 잘못 타서 종점까지 감');
+// 같은 문장을 되풀이하지 않게: 이 프로그램 안의 봇들이 한 번 쓴 준비 문장은 다시 쓰지 않는다
+const usedLines = new Set();
+function freshLine() {
+  const pool = LINES.filter((l) => !usedLines.has(l));
+  const t = pick(pool.length ? pool : LINES);
+  usedLines.add(t);
+  return t;
+}
+// --smart: 봇이 앞 대화를 읽고 사람처럼 이어 말한다(서버와 같은 AI 공급사, .env)
+async function smartLine(st, nick) {
+  const ai = require('../server/ai');
+  const g = st.group;
+  const convo =
+    g.messages.map((m) => `(${m.round}바퀴) ${m.nick}${m.playerId === st.me.id ? '(나)' : ''}: ${m.pass ? '(패스)' : m.text}`).join('\n') || '(아직 대화 없음)';
+  const system = `너는 ${args.adult ? '교육대학교에 다니는 대학생' : '초등학교 6학년 학생'} '${nick}'이다. 친구들과 모둠 채팅 놀이를 하는 진짜 사람이다.
+이번 질문: "${g.question}"
+- 앞 대화를 읽고 이어서 말한다. ${g.round >= 2 ? '2바퀴이므로 친구 말에 반응하거나, 네가 1바퀴에 한 이야기의 뒷이야기를 덧붙인다.' : '네 경험 하나를 말한다. 앞 친구 말에 짧게 반응해도 좋다.'}
+- 네가 직접 겪은 구체적인 일(어디서·누구와, 그때 기분이나 몸의 느낌, 엉뚱한 뒷이야기)로 쓴다. 앞 사람들과 같은 이야기나 표현을 되풀이하지 않는다.
+- 15~50자 한 메시지(55자를 넘기지 말고 문장을 끝맺는다). 친구끼리 채팅하는 반말. ㅋㅋ, 줄임말, 띄어쓰기 실수, '~함/~임' 말투를 섞어도 된다.
+- 메시지 본문만 쓴다.`;
+  const r = await ai.generate(
+    { system, messages: [{ role: 'user', content: `[대화]\n${convo}\n\n이제 네(${nick}) 차례다.` }], maxTokens: 150, purpose: 'bot' },
+    { timeoutMs: 8000 }
+  );
+  return String(r.text || '')
+    .split('\n')[0]
+    .replace(/^["'“”\s]+|["'“”\s]+$/g, '')
+    .replace(new RegExp(`^${nick}\\s*[:：]\\s*`), '')
+    .trim();
+}
 const REASONS = ['경험을 말하는데 언제 어디서인지가 없었어', '감정만 말하고 이유가 없어서', '말로만 도와준다고 하고 같이 뭘 하자는 게 없음', '답장이 너무 빨랐어', '맞춤법이 너무 정확했음'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -81,10 +123,21 @@ function makeBot(code, groupIdx, nick, opts = {}) {
         s.emit('send', {}, (r) => !r.ok && log('마피아 send 실패', nick, r.msg));
       } else {
         bot.sentTurn = key;
-        const text = pick(LINES);
-        for (let i = 1; i <= 3; i++) {
-          s.emit('typing', { draft: text.slice(0, i * 5) });
-          await sleep(150);
+        let text = null;
+        if (args.smart) {
+          try {
+            text = await smartLine(st, nick);
+          } catch (e) {
+            log('봇 AI 실패, 준비 문장 사용', nick, e.message);
+          }
+        }
+        if (!text) text = freshLine();
+        text = [...text].slice(0, st.room.maxLen || 80).join('');
+        // 이미 있는 방에 넣은 봇은 사람처럼 천천히 친다(AI 게시 속도가 사람 속도에 맞춰지므로)
+        const total = ONLY_BOTS ? Math.min((st.room.turnSec || 30) * 1000 - 5000, 2500 + [...text].length * 200) : 450;
+        for (let i = 1; i <= 5; i++) {
+          s.emit('typing', { draft: [...text].slice(0, Math.ceil(([...text].length * i) / 5)).join('') });
+          await sleep(total / 5);
         }
         if (opts.silent) return; // 시간 초과 시험
         s.emit('send', { text }, (r) => !r.ok && log('send 실패', nick, r.msg));
@@ -181,14 +234,19 @@ async function main() {
     let discussSeen = false;
     while (!room || !room.groups.every((g) => g.state === 'RESULT' && g.game === game)) {
       await sleep(1000);
-      // 채팅이 끝난 모둠은 의견 나누기(0초 = 교사 시작) → 교사가 투표 시작
+      // 채팅이 끝난 모둠은 의견 나누기 → 얼굴 보고 손가락 지목 → 교사가 지목 결과 체크(기본 방식)
       for (const g of room.groups.filter((x) => x.state === 'DISCUSS')) {
         discussSeen = true;
-        await t.emitWithAck('open-vote', { code, groupIdx: g.idx });
+        const ov = await t.emitWithAck('open-vote', { code, groupIdx: g.idx });
+        if (ov.ok) log('교사 체크 방식인데 앱 투표가 열림', '실패');
+        const target = game === 1 ? g.mafiaId : pick(g.members).id;
+        const vr = await t.emitWithAck('set-verdict', { code, groupIdx: g.idx, targetId: target, reason: game === 1 ? '자기 얘기에 그때 기분이 하나도 없었어' : '' });
+        if (!vr.ok) log('지목 결과 체크 실패', vr.msg);
       }
       if (Date.now() - t0 > 10 * 60 * 1000) throw new Error('시간 초과');
     }
-    log('의견 나누기 → 교사 투표 시작', discussSeen ? '통과' : '실패');
+    log('의견 나누기 → 교사 지목 체크', discussSeen ? '통과' : '실패');
+    if (game === 1) log('교사 체크: 마피아 지목 → 검거 성공', room.groups.every((g) => g.results[0] && g.results[0].byTeacher && g.results[0].caught) ? '통과' : '실패');
     const firstAI = room.groups.filter((g) => (g.messages.find((m) => m.game === game) || {}).isAI).length;
     log('AI가 첫 순서로 말하지 않음', firstAI === 0 ? '통과' : '실패 ' + firstAI);
     for (const g of room.groups) {

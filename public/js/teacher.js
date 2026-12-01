@@ -188,6 +188,8 @@
           <div class="full row">
             <label>마피아 정하기</label>
             <select id="fPick"><option value="touch" ${S.mafiaPick !== 'app' ? 'selected' : ''}>교사 터치 (모두 엎드리면 교사가 등 터치 → 화면에서 체크)</option><option value="app" ${S.mafiaPick === 'app' ? 'selected' : ''}>화면 역할 카드</option></select>
+            <label for="fVoteMode">지목</label>
+            <select id="fVoteMode"><option value="teacher" ${S.voteMode !== 'app' ? 'selected' : ''}>얼굴 보고 손가락 지목 → 교사가 결과 체크</option><option value="app" ${S.voteMode === 'app' ? 'selected' : ''}>앱에서 투표·근거 쓰기</option></select>
             <label for="fAud">참가자</label>
             <select id="fAud"><option value="kids" ${S.audience !== 'adult' ? 'selected' : ''}>초등 6학년 (실제 수업)</option><option value="adult" ${S.audience === 'adult' ? 'selected' : ''}>대학생 자기 모습 그대로 (수업 실연)</option></select>
             <label class="switch"><input type="checkbox" id="fSpell" ${S.spellAI !== false ? 'checked' : ''}/> 맞춤법 자동 보정 (AI 보정)</label>
@@ -256,6 +258,7 @@
       put('fDiscuss', 60);
       put('fVote', 60);
       put('fAud', 'adult');
+      put('fVoteMode', 'teacher');
       put('fLen', 60);
       put('fPick', 'touch');
       const first = document.querySelector('#gameCfg [data-game="0"]');
@@ -292,6 +295,7 @@
       voteSec: +$('fVote').value,
       discussSec: +$('fDiscuss').value,
       audience: $('fAud').value,
+      voteMode: $('fVoteMode').value,
       maxLen: +$('fLen').value,
       spellAI: $('fSpell').checked,
       mafiaPick: $('fPick').value,
@@ -364,8 +368,16 @@
   }
 
   // ── T3 진행 모니터링 ───────────────────────────
+  // 교사 체크 입력 중에는 다시 그리지 않는다(다른 모둠 진행으로 입력이 날아가지 않게)
+  const verdictDraft = {};
+  let t3Deferred = false;
   function renderT3() {
     const el = $('t3');
+    const ae = document.activeElement;
+    if (ae && el.contains(ae) && ae.matches('[data-verdict-why], [data-verdict-sel]')) {
+      t3Deferred = true;
+      return;
+    }
     const logs = {};
     el.querySelectorAll('.g-log').forEach((l) => (logs[l.dataset.g] = { top: l.scrollTop, bottom: l.scrollHeight - l.scrollTop - l.clientHeight < 40 }));
     const anyPaused = R.groups.some((g) => g.paused);
@@ -375,7 +387,7 @@
         <button class="btn apricot" data-pause-all="${anyPaused ? 0 : 1}" type="button">${anyPaused ? '▶ 전체 다시 시작' : '⏸ 전체 일시정지'}</button>
         ${R.groups.some((g) => g.state === 'RESULT' && g.game < R.settings.games) ? '<button class="btn lilac" data-start="all" type="button">▶ 전체 다음 판</button>' : ''}
         ${R.settings.mafiaPick === 'touch' && R.groups.filter((g) => g.state === 'ROLE_REVEAL').length > 1 ? '<button class="btn mint" data-begin="all" type="button">🙆 모든 모둠 고개 들기</button>' : ''}
-        ${R.groups.filter((g) => g.state === 'DISCUSS').length > 1 ? '<button class="btn lilac" data-openvote="all" type="button">🗳 모든 모둠 투표 시작</button>' : ''}
+        ${R.settings.voteMode === 'app' && R.groups.filter((g) => g.state === 'DISCUSS').length > 1 ? '<button class="btn lilac" data-openvote="all" type="button">🗳 모든 모둠 투표 시작</button>' : ''}
       </div>
       <div class="groups">${R.groups.map(groupMonitor).join('')}</div>`;
     el.querySelectorAll('.g-log').forEach((l) => {
@@ -385,6 +397,32 @@
     bindCommon(el);
     el.querySelector('[data-pause-all]').onclick = (e) => act('pause', { groupIdx: 'all', paused: e.target.dataset.pauseAll === '1' });
     el.querySelectorAll('[data-setmafia]').forEach((s) => (s.onchange = () => act('set-mafia', { groupIdx: +s.dataset.setmafia, playerId: s.value }, '터치한 학생을 체크했어요.')));
+    const later = () => setTimeout(() => {
+      if (t3Deferred) {
+        t3Deferred = false;
+        render();
+      }
+    }, 250);
+    el.querySelectorAll('[data-verdict-sel]').forEach((s) => {
+      s.onchange = () => ((verdictDraft[s.dataset.verdictSel] = verdictDraft[s.dataset.verdictSel] || {}).sel = s.value);
+      s.onblur = later;
+    });
+    el.querySelectorAll('[data-verdict-why]').forEach((i) => {
+      i.oninput = () => ((verdictDraft[i.dataset.verdictWhy] = verdictDraft[i.dataset.verdictWhy] || {}).why = i.value);
+      i.onblur = later;
+    });
+    el.querySelectorAll('[data-verdict]').forEach((b) => (b.onclick = async () => {
+      const gi = b.dataset.verdict;
+      const d = verdictDraft[gi] || {};
+      if (!d.sel) return TD.toast("지목받은 학생을 먼저 골라 주세요. (없으면 '지목 없음·동점')", true);
+      const r = await act('set-verdict', { groupIdx: +gi, targetId: d.sel === 'none' ? null : d.sel, reason: d.why || '' }, '지목 결과를 공개했어요.');
+      if (!r || r.ok !== false) {
+        delete verdictDraft[gi];
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        t3Deferred = false;
+        render();
+      }
+    }));
     el.querySelectorAll('[data-openvote]').forEach((b) => (b.onclick = () => act('open-vote', { groupIdx: b.dataset.openvote === 'all' ? 'all' : +b.dataset.openvote }, '투표를 시작했어요.')));
     el.querySelectorAll('[data-begin]').forEach((b) => (b.onclick = () => act('begin-chat', { groupIdx: b.dataset.begin === 'all' ? 'all' : +b.dataset.begin }, '대화를 시작했어요.')));
     el.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => {
@@ -407,9 +445,16 @@
         : '';
       turnBox = `<div class="turn-box"><b>${esc(t.nick)}</b> 차례 (${t.idx + 1}/${t.of})${t.isMafia ? ' <span class="ai-chip">마피아</span>' : ''}${t.sending ? ' · 보내는 중' : ''}${ai}</div>`;
     }
-    if (g.state === 'DISCUSS')
+    if (g.state === 'DISCUSS' && R.settings.voteMode === 'app')
       turnBox = `<div class="turn-box stack">🗣 모둠이 얼굴을 보며 누가 AI 같은지 의견을 나누는 중이에요.${R.settings.discussSec > 0 ? ' 시간이 끝나면 투표가 시작돼요.' : ''}
               <div class="row"><button class="btn lilac small" data-openvote="${g.idx}" type="button">🗳 투표 시작 (지목)</button></div></div>`;
+    if (g.state === 'DISCUSS' && R.settings.voteMode !== 'app') {
+      const d = verdictDraft[g.idx] || {};
+      turnBox = `<div class="turn-box stack">🗣 모둠이 얼굴을 보며 의견을 나누고, 신호에 맞춰 AI라고 생각하는 친구를 손가락으로 가리켜요. <b>👉 지목받은 학생을 체크</b>하세요.
+              <div class="row"><select data-verdict-sel="${g.idx}" aria-label="지목받은 학생"><option value="" ${!d.sel ? 'selected' : ''} disabled>— 지목받은 학생 —</option>${g.members.map((m) => `<option value="${m.id}" ${d.sel === m.id ? 'selected' : ''}>${esc(m.nick)}</option>`).join('')}<option value="none" ${d.sel === 'none' ? 'selected' : ''}>지목 없음·동점</option></select>
+              <input class="grow" data-verdict-why="${g.idx}" maxlength="200" placeholder="모둠이 말한 근거 (선택, 근거 보드에 올라가요)" value="${esc(d.why || '')}" />
+              <button class="btn lilac small" data-verdict="${g.idx}" type="button">✅ 결과 공개</button></div></div>`;
+    }
     if (g.state === 'VOTING') turnBox = `<div class="turn-box">🗳 투표 ${g.votes}/${g.members.length}명 완료</div>`;
     if (g.state === 'ROLE_REVEAL')
       turnBox =
@@ -420,7 +465,7 @@
           : `<div class="turn-box">🃏 역할 확인 ${g.acks}/${g.members.length}명</div>`;
     if (g.state === 'RESULT') {
       const r = g.results[g.game - 1];
-      turnBox = r ? `<div class="turn-box">${r.caught ? '<span class="verdict-ok">🎉 검거 성공</span>' : '<span class="verdict-no">🤫 검거 실패</span>'} · 득표 ${r.tally.filter((x) => x.count).map((x) => `${esc(x.nick)} ${x.count}`).join(', ')}${r.lookalike ? ` · 로봇 닮은꼴: ${esc(r.lookalike)}` : ''}</div>` : '';
+      turnBox = r ? `<div class="turn-box">${r.caught ? '<span class="verdict-ok">🎉 검거 성공</span>' : '<span class="verdict-no">🤫 검거 실패</span>'} · ${r.byTeacher ? `지목 ${r.pointedNick ? esc(r.pointedNick) : '없음·동점'}` : `득표 ${r.tally.filter((x) => x.count).map((x) => `${esc(x.nick)} ${x.count}`).join(', ')}`}${r.lookalike ? ` · 로봇 닮은꼴: ${esc(r.lookalike)}` : ''}</div>` : '';
     }
     const busy = ['PLAYING', 'DISCUSS', 'VOTING', 'ROLE_REVEAL'].includes(g.state);
     return `<div class="card gcard ${['mint', 'sky', 'lilac', 'apricot'][g.idx]}">

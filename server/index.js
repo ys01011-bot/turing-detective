@@ -348,7 +348,9 @@ io.on('connection', (socket) => {
   socket.on('redo-turn', T(needRoom((room, data) => G.redoTurn(room, room.groups[data.groupIdx]))));
   socket.on('skip-turn', T(needRoom((room, data) => G.skipTurn(room, room.groups[data.groupIdx]))));
   socket.on('force-backup', T(needRoom((room, data) => G.forceBackup(room, room.groups[data.groupIdx]))));
-  // 의견 나누기 → 투표 시작(한 모둠 또는 'all')
+  // 교사 체크: 모둠이 손가락으로 지목한 학생(없으면 null)과 들은 근거(선택)
+  socket.on('set-verdict', T(needRoom((room, data) => G.setVerdict(room, room.groups[data.groupIdx], { targetId: data.targetId || null, reason: data.reason }))));
+  // 의견 나누기 → 투표 시작(앱 투표 방식, 한 모둠 또는 'all')
   socket.on(
     'open-vote',
     T(
