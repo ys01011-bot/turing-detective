@@ -179,7 +179,8 @@ function makeBot(code, groupIdx, nick, opts = {}) {
 async function main() {
   if (ONLY_BOTS) {
     const gi = Number(args.group || 0);
-    for (let i = 0; i < PLAYERS; i++) makeBot(args.code, gi, `봇${gi + 1}-${i + 1}`);
+    const names = args.names ? String(args.names).split(",") : null; // --names 하람,도윤,... (별명 지정)
+    for (let i = 0; i < PLAYERS; i++) makeBot(args.code, gi, (names && names[i]) || `봇${gi + 1}-${i + 1}`);
     log(`방 ${args.code} ${gi + 1}모둠에 봇 ${PLAYERS}명 입장. Ctrl+C 로 끝내요.`);
     return;
   }
