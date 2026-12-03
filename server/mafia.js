@@ -379,4 +379,39 @@ function retryHint(why, profile, text = '') {
   );
 }
 
-module.exports = { generateMafiaMessage, computeProfile, buildPrompt, postCheck, applyProfile, cutOff };
+/**
+ * 출제 근거(교사용): 허점 바퀴의 AI 문장에서 허점이 드러난 구절을 원문 그대로 짚고, 학생에게 읽어 줄 한 문장 설명을 만든다.
+ * 문장을 보낸 뒤 따로 부르므로 대화 속도에는 영향이 없다. 실패하면 null(화면은 flaws.json 의 look 설명으로 대신한다).
+ * @returns {Promise<{quote:string, why:string}|null>}
+ */
+async function explainFlaw(room, group, mafia, text, flawId) {
+  const f = content.flaws().flaws[flawId];
+  const P = content.prompts();
+  if (!f || !P.flawExplain || !text) return null;
+  const lines = group.messages
+    .filter((m) => m.game === group.game && !m.pass)
+    .slice(-8)
+    .map((m) => `(${m.round}바퀴) ${m.nick}${isMe(m, mafia) ? '(AI)' : ''}: ${m.text}`);
+  const params = {
+    system: fill(P.flawExplain, { flawName: f.name, look: f.look || f.question }),
+    messages: [{ role: 'user', content: `[앞 대화]\n${lines.join('\n') || '(없음)'}\n\n[메시지]\n${text}` }],
+    maxTokens: 200,
+    purpose: 'explain',
+  };
+  try {
+    const out = await ai.generate(params, { timeoutMs: 8000, room });
+    const m = String(out.text || '').match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    const j = JSON.parse(m[0]);
+    let quote = String(j.quote || '').trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, '');
+    const why = String(j.why || '').trim().slice(0, 140);
+    // 원문에 그대로 있는 구절만 인용으로 쓴다(지어낸 인용을 막는다)
+    if (!quote || !text.includes(quote) || len(quote) > 40) quote = '';
+    return why ? { quote, why } : null;
+  } catch (e) {
+    console.warn('[출제 근거] 만들지 못했어요:', e.code || e.message);
+    return null;
+  }
+}
+
+module.exports = { generateMafiaMessage, explainFlaw, computeProfile, buildPrompt, postCheck, applyProfile, cutOff };

@@ -14,7 +14,7 @@ const modelFor = (purpose) =>
   DEFAULTS[purpose] ||
   DEFAULTS.mafia;
 
-const TEMP = { mafia: 1.0, correct: 0, classify: 0 };
+const TEMP = { mafia: 1.0, correct: 0, classify: 0, explain: 0.2 };
 
 // 모델마다 '생각 끄기' 방식이 다르다. 거절당하면 다음 방식으로 바꿔 기억해 둔다.
 const THINK_OPTIONS = [{ thinkingBudget: 0 }, { thinkingLevel: 'minimal' }, { thinkingLevel: 'low' }, null];
@@ -53,7 +53,7 @@ async function generate({ system, messages, maxTokens = 300, purpose = 'mafia' }
       temperature: TEMP[purpose] ?? 0.7,
       // 생각 토큰이 섞여도 답이 잘리지 않도록 넉넉히
       maxOutputTokens: Math.max(maxTokens, 1024),
-      ...(purpose === 'classify' ? { responseMimeType: 'application/json' } : {}),
+      ...(purpose === 'classify' || purpose === 'explain' ? { responseMimeType: 'application/json' } : {}),
     },
   };
   if (system) base.systemInstruction = { parts: [{ text: system }] };

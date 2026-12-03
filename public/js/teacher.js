@@ -41,6 +41,38 @@
   };
   const flawPlanText = (fl) => (fl ? `${flawName(fl.id)} · ${fl.laps.join('·')}바퀴` : '없음');
 
+  // 출제 근거(교사용, 결과 화면): 이번 판 AI 문장마다 허점을 남긴 바퀴인지, 어디가 허점인지, 사람이라면 어땠을지
+  const markQuote = (text, q) => {
+    const i = q ? text.indexOf(q) : -1;
+    return i < 0 ? esc(text) : `${esc(text.slice(0, i))}<mark>${esc(q)}</mark>${esc(text.slice(i + q.length))}`;
+  };
+  function evidenceBox(g) {
+    const ai = g.messages.filter((m) => m.game === g.game && m.isAI && !m.pass);
+    if (!ai.length) return '';
+    const fi = (g.flaw && R.flawInfo && R.flawInfo[g.flaw.id]) || null;
+    const lv = (R.settings.levels || [])[g.game - 1] || 'Lv2';
+    const rows = ai
+      .map((m) => {
+        const tag = m.source === 'backup' ? '<span class="pill gray small">백업 문장 · 허점 없음</span>' : m.flaw ? '<span class="pill apricot small">허점 남긴 바퀴</span>' : '<span class="pill gray small">허점 없이 자연스럽게</span>';
+        const ev = m.flaw && m.source !== 'backup';
+        const why = ev ? (m.evidence && m.evidence.why ? esc(m.evidence.why) : fi ? `${esc(fi.look)} <span class="muted">(구절 분석 중이거나 만들지 못해 기본 설명으로 보여요)</span>` : '') : '';
+        return `<li><div><b>${m.round}바퀴</b> ${tag}</div>
+          <div class="ev-text">“${ev && m.evidence ? markQuote(m.text, m.evidence.quote) : esc(m.text)}”</div>
+          ${why ? `<div class="small">👉 ${why}</div>` : ''}</li>`;
+      })
+      .join('');
+    return `<div class="evidence stack">
+      <div><b>🔎 출제 근거</b> <span class="muted small">(교사에게만 보여요 · 결과 공개 뒤 설명용)</span></div>
+      ${fi ? `<div class="small">허점: <b>${esc(fi.icon)} ${esc(fi.name)}</b> · ${esc(lv)} · ${esc(g.flaw.laps.join('·'))}바퀴에 남김</div>
+      <div class="small">무엇을 보면 되나: ${esc(fi.look)}</div>
+      ${fi.human ? `<div class="small">사람이라면: ${esc(fi.human)}</div>` : ''}
+      <div class="small muted">근거 자료: ${esc(fi.source)}</div>
+      <div class="small">학생에게 물어볼 말: <b>${esc(fi.question)}</b></div>` : '<div class="small muted">이번 판은 허점을 정하지 않았어요(연습용 AI이거나 설정 없음).</div>'}
+      <ol class="ev-list">${rows}</ol>
+    </div>`;
+  }
+
+
   const ss = {
     get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} },
@@ -480,6 +512,7 @@
               .join('')
           : '<p class="muted center">아직 대화가 없어요.</p>'
       }</div>
+      ${g.state === 'RESULT' ? evidenceBox(g) : ''}
       <div class="ctrl">
         ${busy ? `<button class="btn apricot small" data-act="pause" data-g="${g.idx}" data-v="${g.paused ? 0 : 1}" type="button">${g.paused ? '▶ 다시 시작' : '⏸ 일시정지'}</button>` : ''}
         ${g.state === 'PLAYING' ? `<button class="btn soft small" data-act="redo-turn" data-g="${g.idx}" type="button">↺ 턴 다시</button><button class="btn soft small" data-act="skip-turn" data-g="${g.idx}" type="button">⏭ 건너뛰기</button>` : ''}

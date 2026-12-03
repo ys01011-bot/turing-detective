@@ -8,7 +8,7 @@ const modelFor = (purpose) =>
   (purpose === 'classify' && process.env.CLASSIFY_MODEL) ||
   'deepseek-flash'; // 사용자 결정(2026-11-26): pro 가 아닌 flash
 
-const TEMP = { mafia: 1.1, correct: 0, classify: 0 };
+const TEMP = { mafia: 1.1, correct: 0, classify: 0, explain: 0.2 };
 let thinkingOff = true;
 
 async function generate({ system, messages, maxTokens = 300, purpose = 'mafia' }) {

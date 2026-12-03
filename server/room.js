@@ -303,7 +303,7 @@ function teacherState(room) {
   const Q = content.classQuestions();
   const sets = content.topicSets().sets.map((s) => ({ id: s.id, title: s.title, question: s.question, identity: s.identity || '', flaws: s.flaws || [], rounds: s.rounds.map(() => ({})) }));
   const F = content.flaws().flaws;
-  const flawInfo = Object.fromEntries(Object.entries(F).map(([k, f]) => [k, { name: f.name, board: f.board, icon: f.icon, question: f.question, source: f.source }]));
+  const flawInfo = Object.fromEntries(Object.entries(F).map(([k, f]) => [k, { name: f.name, board: f.board, icon: f.icon, question: f.question, source: f.source, look: f.look || '', human: f.human || '' }]));
   const players = [...room.players.values()];
   const pollCount = (key) => {
     const c = Q.poll.options.map(() => 0);
@@ -369,7 +369,7 @@ function teacherState(room) {
               sending: g.turn.sending,
             }
           : null,
-        messages: g.messages.map((m) => ({ id: m.id, game: m.game, round: m.round, nick: m.nick, text: m.text, isAI: m.isAI, pass: m.pass, source: m.source, original: m.original, flaw: m.flaw || null })),
+        messages: g.messages.map((m) => ({ id: m.id, game: m.game, round: m.round, nick: m.nick, text: m.text, isAI: m.isAI, pass: m.pass, source: m.source, original: m.original, flaw: m.flaw || null, evidence: m.evidence || null })),
         votes: g.state === 'VOTING' ? g.votes.size : null,
         results: g.results,
       };

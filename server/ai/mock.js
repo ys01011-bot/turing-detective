@@ -30,6 +30,12 @@ async function generate({ purpose, messages, mock = {} }) {
     const out = items.map((it) => ({ id: it.id, label: mockClassify(it.text) }));
     return { text: JSON.stringify(out), latencyMs: Date.now() - t0 };
   }
+  if (purpose === 'explain') {
+    // 출제 근거: 메시지 앞부분을 인용으로 돌려준다
+    await sleep(rand(100, 300));
+    const msg = messages[messages.length - 1].content.split('[메시지]').pop().trim();
+    return { text: JSON.stringify({ quote: [...msg].slice(0, 8).join(''), why: '(연습용) 이 부분이 허점이 남은 곳이에요.' }), latencyMs: Date.now() - t0 };
+  }
   throw new Error('unknown purpose');
 }
 

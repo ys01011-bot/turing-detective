@@ -148,3 +148,8 @@ body { font-size: 19px; }
 .sc-bar.f1 { background: var(--lemon); }
 .sc-bar.f2 { background: var(--coral); }
 @media (max-width: 1100px) { .reason-board { grid-template-columns: 1fr; } }
+/* 출제 근거(결과 화면, 교사용) */
+.evidence { background: #fffaf0; border: 2px dashed #f0c48a; border-radius: var(--r-md); padding: 10px 12px; margin-top: 8px; }
+.evidence .ev-list { margin: 4px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.evidence .ev-text { margin: 2px 0; }
+.evidence mark { background: #ffe08a; border-radius: 4px; padding: 0 2px; }

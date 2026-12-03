@@ -2,7 +2,7 @@
 // 모든 판정은 서버가 한다.
 const { newId, roundInfo } = require('./room');
 const { processMessage } = require('./pipeline');
-const { generateMafiaMessage } = require('./mafia');
+const { generateMafiaMessage, explainFlaw } = require('./mafia');
 const { classifyRoom } = require('./classify');
 const content = require('./content');
 
@@ -287,6 +287,10 @@ async function holdUntil(room, g, turn, until) {
 function publish(room, g, turn, { text, isAI = false, pass = false, source, original, flaw = null }) {
   if (g.turn !== turn) return { ok: false };
   const p = room.players.get(turn.playerId);
+  // 출제 근거(교사용): 허점을 남긴 AI 문장이면 허점이 드러난 구절과 설명을 따로 만든다(대화 진행과 무관하게 나중에 붙는다).
+  // 앞 대화는 이 문장을 넣기 전 시점으로 잡히도록 push 전에 부른다.
+  const aiMsg = !pass && turn.playerId === g.mafiaId && flaw && source === 'ai';
+  const evidence = aiMsg ? explainFlaw(room, g, p || { id: turn.playerId, nick: '' }, text, flaw) : null;
   g.messages.push({
     id: newId('m'),
     game: g.game,
@@ -301,6 +305,14 @@ function publish(room, g, turn, { text, isAI = false, pass = false, source, orig
     flaw: pass ? null : flaw,
     ts: Date.now(),
   });
+  if (evidence) {
+    const msg = g.messages[g.messages.length - 1];
+    evidence.then((ev) => {
+      if (!ev) return;
+      msg.evidence = ev;
+      update(room, g);
+    }).catch(() => {});
+  }
   if (!pass && !isAI && turn.playerId !== g.mafiaId && turn.sentAt) {
     g.pace = (g.pace || []).concat({ ms: turn.sentAt - turn.startedAt, chars: len(text) }).slice(-12);
   }
