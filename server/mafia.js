@@ -197,6 +197,7 @@ function buildPrompt(room, group, mafia, roundInfo, level, profile, directive) {
     round: group.round,
     question: roundInfo.question,
     clueDirective: directive,
+    flawMeta: (P.flawMeta && (P.flawMeta[level] || P.flawMeta.default)) || '',
     examples,
     profile: profile.text,
     self: selfText(group, mafia),
@@ -240,7 +241,7 @@ function cutOff(text) {
 }
 
 /** 6.5 사후 점검 — 문제가 있으면 이유 문자열, 없으면 null */
-function postCheck(text, profile, group, roundInfo) {
+function postCheck(text, profile, group, roundInfo, opts = {}) {
   const n = len(text);
   if (!n) return 'empty';
   // 길이 기준: 모둠 견본의 최소~최대 범위에 여유를 둔다(목표 길이 한 점이 아니라 범위로 판정).
@@ -261,7 +262,8 @@ function postCheck(text, profile, group, roundInfo) {
     if (/[음함임됨듯셈남봄줌옴감짐씀둠]/.test(last)) return 'eumseum'; // 먹음·했음·생각남·느낌 끝 등
     void code;
   }
-  const prev = [...group.messages.filter((m) => !m.pass).map((m) => m.text), ...roundInfo.examples];
+  // Lv1 '정해진 대로 답한다'는 1바퀴 자기 문장의 틀을 일부러 되풀이하므로 자기 말과 겹치는 것은 봐준다
+  const prev = [...group.messages.filter((m) => !m.pass && !(opts.ownId && m.playerId === opts.ownId)).map((m) => m.text), ...roundInfo.examples];
   for (const p of prev) if (hasCommon(text, p, 10)) return 'copy';
   return null;
 }
@@ -346,7 +348,7 @@ async function generateMafiaMessage(room, group, mafia, opts = {}) {
     if (bad.length) {
       return backup(`banned:${bad.join('/')}`, `AI 문장에 금칙어가 있어 백업 메시지로 바꿨어요 (${mafia.nick})`);
     }
-    const why = postCheck(text, profile, group, roundInfo);
+    const why = postCheck(text, profile, group, roundInfo, level === 'Lv1' && flaw === 'pattern' ? { ownId: mafia.id } : {});
     if (!why) {
       const r = await processMessage(room, text);
       if (r.ok) return { text: r.text, latencyMs: Date.now() - t0, source: 'ai', flaw: ai.providerName === 'mock' ? null : flaw, note: reasons.length ? `retry:${reasons.join(',')}` : undefined };

@@ -1,5 +1,5 @@
 // AI 마피아 문장 견본 뽑기 — 가짜 모둠 대화를 만들어 generateMafiaMessage 결과를 출력한다.
-// 사용: node scripts/ai-sample.js [사례번호...] [--n=2] [--dry]
+// 사용: node scripts/ai-sample.js [사례번호...] [--n=2] [--dry] [--lv=Lv1]
 //   --dry : API를 부르지 않고 첫 사례의 프롬프트(시스템+대화)만 출력
 //   사례번호를 생략하면 모든 사례. 실제 호출은 .env 의 AI_PROVIDER 를 따른다(키는 출력하지 않음).
 const path = require('path');
@@ -10,6 +10,7 @@ const mafia = require(path.join(R, 'server', 'mafia'));
 const args = process.argv.slice(2);
 const N = Number((args.find((a) => a.startsWith('--n=')) || '--n=2').slice(4));
 const DRY = args.includes('--dry');
+const LV = ((args.find((a) => a.startsWith('--lv=')) || '--lv=Lv2').slice(5));
 const picks = args.filter((a) => /^\d+$/.test(a)).map(Number);
 
 const PEOPLE = [
@@ -88,13 +89,27 @@ const CASES = [
     flaw: { id: 'pattern', laps: [2] },
     history: () => [...lap(1, BLU1, BLU2_AFTER, '수학 시간에 졸다가 이름 불려서 벌떡 일어남 ㅋㅋ'), ...lap(2, BLU2)],
   },
+  {
+    name: '흑역사 2바퀴 · emotion (내 1바퀴 말 있음)',
+    set: 'blunder',
+    round: 2,
+    flaw: { id: 'emotion', laps: [2] },
+    history: () => [...lap(1, BLU1, BLU2_AFTER, '수학 시간에 졸다가 이름 불려서 벌떡 일어남 ㅋㅋ'), ...lap(2, BLU2)],
+  },
+  {
+    name: '흑역사 2바퀴 · experience (내 1바퀴 말 있음)',
+    set: 'blunder',
+    round: 2,
+    flaw: { id: 'experience', laps: [2] },
+    history: () => [...lap(1, BLU1, BLU2_AFTER, '수학 시간에 졸다가 이름 불려서 벌떡 일어남 ㅋㅋ'), ...lap(2, BLU2)],
+  },
 ];
 
 function makeRoom(setId) {
   const players = new Map(PEOPLE.map(([id, nick, greeting]) => [id, { id, nick, greeting }]));
   return {
     players,
-    settings: { levels: ['Lv2'], rounds: 2, spellAI: false, maxLen: 80, aiCallLimit: 999 },
+    settings: { levels: [LV], rounds: 2, spellAI: false, maxLen: 80, aiCallLimit: 999 },
     gameCfg: [{ setId }],
     usedBackups: new Set(),
     aiCalls: 0,
@@ -111,9 +126,9 @@ async function main() {
     if (DRY) {
       const content = require(path.join(R, 'server', 'content'));
       const roundInfo = content.getRound(room.gameCfg[0], c.round);
-      const prof = mafia.computeProfile(room, group, me, 'Lv2');
-      const { directive } = content.flawDirective(group.flaw, group.round, 'Lv2');
-      const p = mafia.buildPrompt(room, group, me, roundInfo, 'Lv2', prof, directive);
+      const prof = mafia.computeProfile(room, group, me, LV);
+      const { directive } = content.flawDirective(group.flaw, group.round, LV);
+      const p = mafia.buildPrompt(room, group, me, roundInfo, LV, prof, directive);
       console.log(`=== [${no}] ${c.name}\n--- system\n${p.system}\n--- user\n${p.messages[0].content}\n--- range ${prof.range}`);
       continue;
     }

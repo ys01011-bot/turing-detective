@@ -52,11 +52,13 @@
     if (!ai.length) return '';
     const fi = (g.flaw && R.flawInfo && R.flawInfo[g.flaw.id]) || null;
     const lv = (R.settings.levels || [])[g.game - 1] || 'Lv2';
+    const look = fi ? (lv === 'Lv1' && fi.lookLv1) || fi.look : '';
+    const human = fi ? (lv === 'Lv1' && fi.humanLv1) || fi.human : '';
     const rows = ai
       .map((m) => {
         const tag = m.source === 'backup' ? '<span class="pill gray small">백업 문장 · 허점 없음</span>' : m.flaw ? '<span class="pill apricot small">허점 남긴 바퀴</span>' : '<span class="pill gray small">허점 없이 자연스럽게</span>';
         const ev = m.flaw && m.source !== 'backup';
-        const why = ev ? (m.evidence && m.evidence.why ? esc(m.evidence.why) : fi ? `${esc(fi.look)} <span class="muted">(구절 분석 중이거나 만들지 못해 기본 설명으로 보여요)</span>` : '') : '';
+        const why = ev ? (m.evidence && m.evidence.why ? esc(m.evidence.why) : fi ? `${esc(look)} <span class="muted">(구절 분석 중이거나 만들지 못해 기본 설명으로 보여요)</span>` : '') : '';
         return `<li><div><b>${m.round}바퀴</b> ${tag}</div>
           <div class="ev-text">“${ev && m.evidence ? markQuote(m.text, m.evidence.quote) : esc(m.text)}”</div>
           ${why ? `<div class="small">👉 ${why}</div>` : ''}</li>`;
@@ -65,8 +67,8 @@
     return `<div class="evidence stack">
       <div><b>🔎 출제 근거</b> <span class="muted small">(교사에게만 보여요 · 결과 공개 뒤 설명용)</span></div>
       ${fi ? `<div class="small">허점: <b>${esc(fi.icon)} ${esc(fi.name)}</b> · ${esc(lv)} · ${esc(g.flaw.laps.join('·'))}바퀴에 남김</div>
-      <div class="small">무엇을 보면 되나: ${esc(fi.look)}</div>
-      ${fi.human ? `<div class="small">사람이라면: ${esc(fi.human)}</div>` : ''}
+      <div class="small">무엇을 보면 되나: ${esc(look)}</div>
+      ${human ? `<div class="small">사람이라면: ${esc(human)}</div>` : ''}
       <div class="small muted">근거 자료: ${esc(fi.source)}</div>
       <div class="small">학생에게 물어볼 말: <b>${esc(fi.question)}</b></div>` : '<div class="small muted">이번 판은 허점을 정하지 않았어요(연습용 AI이거나 설정 없음).</div>'}
       <ol class="ev-list">${rows}</ol>
@@ -307,7 +309,7 @@
                 ${set.identity ? `<div class="muted small">드러나는 정체성: ${esc(set.identity)}</div>` : ''}
                 <label>AI 허점</label>
                 <select class="cfg-flaw">${['', 'experience', 'emotion', 'agree', 'pattern'].map((k) => `<option value="${k}" ${(c.flaw || '') === k ? 'selected' : ''}>${k ? flawName(k) : '무작위 (아래 후보 중)'}</option>`).join('')}</select>
-                <div class="muted small">AI 허점 후보: ${esc(clues)}<br/>모둠마다 하나를 골라, Lv1은 두 바퀴 모두 뚜렷하게, Lv2·Lv3은 한 바퀴에만 옅게 남겨요.</div>
+                <div class="muted small">AI 허점 후보: ${esc(clues)}<br/>모둠마다 하나를 골라, Lv1은 1바퀴는 자연스럽게 2바퀴에 뚜렷한 위화감을, Lv2·Lv3은 한 바퀴에만 옅게 남겨요.</div>
                 <details ${cu.question ? 'open' : ''}><summary class="title">질문 직접 입력 (선택)</summary>
                   <input class="grow cfg-q" type="text" maxlength="80" style="margin-top:8px" placeholder="${esc(set.question || '')}" value="${esc(cu.question || '')}" />
                   <p class="muted small">비워 두면 주제 세트의 질문을 써요. 직접 입력해도 AI 허점·백업 메시지는 이 주제 세트의 것을 써요.</p>

@@ -73,7 +73,8 @@ function planFlaw(gameCfg, level, rounds, used = []) {
   // 교사가 이 판의 허점을 직접 골랐으면 그것을 쓴다(6분 실연: '마음을 모른다')
   const id = gameCfg.flaw && all.includes(gameCfg.flaw) ? gameCfg.flaw : cand[Math.floor(Math.random() * cand.length)];
   const n = Math.max(1, rounds);
-  const laps = level === 'Lv1' ? Array.from({ length: n }, (_, i) => i + 1) : [1 + Math.floor(Math.random() * n)];
+  // Lv1: 1바퀴는 기억·감정을 자연스럽게 흉내 내고 2바퀴부터 분명한 위화감(한 바퀴뿐이면 그 바퀴) / Lv2·Lv3: 무작위 한 바퀴에만 옅게
+  const laps = level === 'Lv1' ? (n >= 2 ? Array.from({ length: n - 1 }, (_, i) => i + 2) : [1]) : [1 + Math.floor(Math.random() * n)];
   return { id, laps };
 }
 

@@ -321,7 +321,7 @@ function teacherState(room) {
   const Q = content.classQuestions();
   const sets = content.topicSets().sets.map((s) => ({ id: s.id, title: s.title, question: s.question, identity: s.identity || '', flaws: s.flaws || [], rounds: s.rounds.map(() => ({})) }));
   const F = content.flaws().flaws;
-  const flawInfo = Object.fromEntries(Object.entries(F).map(([k, f]) => [k, { name: f.name, board: f.board, icon: f.icon, question: f.question, source: f.source, look: f.look || '', human: f.human || '' }]));
+  const flawInfo = Object.fromEntries(Object.entries(F).map(([k, f]) => [k, { name: f.name, board: f.board, icon: f.icon, question: f.question, source: f.source, look: f.look || '', human: f.human || '', lookLv1: f.lookLv1 || '', humanLv1: f.humanLv1 || '' }]));
   const players = [...room.players.values()];
   const pollCount = (key) => {
     const c = Q.poll.options.map(() => 0);
