@@ -112,15 +112,29 @@ function startGame(room, g) {
   return { ok: true };
 }
 
-/** 터치 지정: 교사가 터치한 학생을 체크한다(엎드린 동안만, 바꿀 수도 있음) */
+/** 이번 판 마피아를 정하거나(playerId) 비운다(null). 이전 판 기록(pastMafia)도 함께 맞춘다. */
+function assignMafia(g, playerId) {
+  if (g.mafiaId && !(g.mafiaGames || []).slice(0, -1).includes(g.mafiaId)) g.pastMafia.delete(g.mafiaId);
+  g.mafiaId = playerId || null;
+  if (playerId) g.pastMafia.add(playerId);
+  if (g.mafiaGames) g.mafiaGames[g.mafiaGames.length - 1] = g.mafiaId;
+}
+
+/** 터치 지정: 교사 체크(선택). 보통은 터치받은 학생이 사람 인증에서 '예'를 눌러 스스로 정한다.
+ *  엎드린 동안 미리 체크하거나(그러면 그 학생만 '예'로 통과), 사람 인증 중에 엉뚱한 학생이 '예'를 눌렀을 때 바로잡는다.
+ *  사람 인증 중에 바꾸면 새 마피아와 이전 마피아는 다시 답하게 된다. */
 function setMafia(room, g, playerId) {
-  if (g.state !== 'ROLE_REVEAL') return { ok: false, msg: '엎드려 있는 동안에만 바꿀 수 있어요.' };
-  if (!g.playerIds.includes(playerId)) return { ok: false, msg: '이 모둠 학생이 아니에요.' };
-  if (playerId === g.mafiaId) return { ok: true };
-  if (!(g.mafiaGames || []).slice(0, -1).includes(g.mafiaId)) g.pastMafia.delete(g.mafiaId);
-  g.mafiaId = playerId;
-  g.pastMafia.add(playerId);
-  if (g.mafiaGames) g.mafiaGames[g.mafiaGames.length - 1] = playerId;
+  if (g.state !== 'ROLE_REVEAL' && g.state !== 'CAPTCHA') return { ok: false, msg: '엎드리기·사람 인증 중에만 바꿀 수 있어요.' };
+  if (playerId && !g.playerIds.includes(playerId)) return { ok: false, msg: '이 모둠 학생이 아니에요.' };
+  if (!playerId && g.state === 'CAPTCHA') return { ok: false, msg: '사람 인증 중에는 터치한 학생을 골라 주세요.' };
+  if ((playerId || null) === g.mafiaId) return { ok: true };
+  const old = g.mafiaId;
+  assignMafia(g, playerId);
+  if (g.state === 'CAPTCHA') {
+    g.captcha.delete(old);
+    g.captcha.delete(playerId);
+    checkCaptchaDone(room, g);
+  }
   update(room, g);
   return { ok: true };
 }
@@ -129,11 +143,11 @@ function setMafia(room, g, playerId) {
  *  사람 인증 중에 다시 부르면(교사의 '바로 대화 시작') 기다리지 않고 시작한다. */
 function beginChat(room, g) {
   if (g.state === 'CAPTCHA') {
+    if (!g.mafiaId) return { ok: false, msg: `${g.idx + 1}모둠: 아직 아무도 '예'를 누르지 않았어요. 터치한 학생을 골라 주세요.` };
     startPlaying(room, g);
     return { ok: true };
   }
   if (g.state !== 'ROLE_REVEAL') return { ok: false, msg: `${g.idx + 1}모둠은 엎드리기 단계가 아니에요.` };
-  if (!g.mafiaId) return { ok: false, msg: `${g.idx + 1}모둠: 터치한 학생을 먼저 체크해 주세요.` };
   clearTimer(g);
   g.captcha = new Map();
   g.state = 'CAPTCHA';
@@ -141,19 +155,29 @@ function beginChat(room, g) {
   return { ok: true };
 }
 
-/** 사람 인증: 터치받은 학생은 '예', 나머지는 '아니오'가 맞는 답. 틀리면 누구에게나 같은 안내로 다시 고르게 한다. */
+/** 사람 인증: 터치받은 학생이 '예'를 누르면 그 학생이 이번 판 AI 마피아가 된다(교사 체크 없이).
+ *  마피아가 이미 정해졌으면(먼저 '예'를 누른 학생 또는 교사 체크) 그 학생만 '예', 나머지는 '아니오'가 맞는 답.
+ *  틀리면 누구에게나 같은 안내로 다시 고르게 한다. */
 function answerCaptcha(room, g, p, yes) {
   if (g.state !== 'CAPTCHA') return { ok: false };
   if (g.captcha.get(p.id) === 'ok') return { ok: true };
-  const right = !!yes === (p.id === g.mafiaId);
+  let right;
+  if (yes && !g.mafiaId) {
+    assignMafia(g, p.id);
+    right = true;
+  } else right = !!yes === (p.id === g.mafiaId);
   g.captcha.set(p.id, right ? 'ok' : 'retry');
-  if (right) {
-    const everyone = g.playerIds.filter((id) => room.players.get(id)?.connected).every((id) => g.captcha.get(id) === 'ok');
-    // 결과 문구를 몇 초 읽을 수 있게 조금 기다렸다가 대화를 시작한다
-    if (everyone) setTimer(g, 4000, () => startPlaying(room, g));
-  }
+  checkCaptchaDone(room, g);
   update(room, g);
   return { ok: right };
+}
+
+/** 접속한 학생이 모두 통과하고 마피아가 정해졌으면 몇 초 뒤(결과 문구를 읽을 시간) 대화를 시작한다 */
+function checkCaptchaDone(room, g) {
+  const everyone = g.playerIds.filter((id) => room.players.get(id)?.connected).every((id) => g.captcha.get(id) === 'ok');
+  if (everyone && g.mafiaId) {
+    if (!g.timer && !g.paused) setTimer(g, 4000, () => startPlaying(room, g));
+  } else clearTimer(g);
 }
 
 function ackRole(room, g, p) {

@@ -343,13 +343,16 @@ io.on('connection', (socket) => {
     T(
       needRoom((room, data) => {
         let n = 0;
-        // 사람 인증 중인 모둠은 기다리지 않고 바로 대화 시작
-        for (const g of groupsOf(room, data).filter((x) => x.state === 'CAPTCHA')) if (G.beginChat(room, g).ok) n++;
-        const waiting = groupsOf(room, data).filter((g) => g.state === 'ROLE_REVEAL');
-        if (!waiting.length) return n ? { ok: true } : { ok: false, msg: '엎드려 있는 모둠이 없어요.' };
-        const unchecked = waiting.filter((g) => !g.mafiaId).map((g) => `${g.idx + 1}모둠`);
-        for (const g of waiting) if (g.mafiaId && G.beginChat(room, g).ok) n++;
-        if (unchecked.length) return { ok: false, msg: `${unchecked.join(', ')}: 터치한 학생을 먼저 체크해 주세요.${n ? ` (${n}개 모둠은 시작했어요)` : ''}` };
+        // 엎드린 모둠 → 사람 인증 화면 / 사람 인증 중인 모둠 → 기다리지 않고 대화 시작
+        const msgs = [];
+        const targets = groupsOf(room, data).filter((g) => g.state === 'ROLE_REVEAL' || g.state === 'CAPTCHA');
+        if (!targets.length) return { ok: false, msg: '엎드려 있는 모둠이 없어요.' };
+        for (const g of targets) {
+          const r = G.beginChat(room, g);
+          if (r.ok) n++;
+          else msgs.push(r.msg);
+        }
+        if (msgs.length) return { ok: false, msg: msgs.join('\n') + (n ? ` (${n}개 모둠은 진행했어요)` : '') };
         return { ok: true };
       })
     )

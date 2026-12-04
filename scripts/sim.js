@@ -15,6 +15,8 @@ const GROUPS = Number(args.groups || 1);
 const PLAYERS = Number(args.players || 6);
 const GAMES = Number(args.games || 2);
 const ONLY_BOTS = !!args.code;
+const TOUCHED = {}; // 모둠 → 교사가 등을 터치한 봇 id (봇은 이 값으로 '예'를 고른다)
+const WRONG_FIRST = {}; // 모둠 → 일부러 먼저 '예'를 누를 봇 id (2판 시험)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
@@ -104,14 +106,15 @@ function makeBot(code, groupIdx, nick, opts = {}) {
       await sleep(300 + Math.random() * 1000);
       s.emit('ack-role');
     }
-    // 사람 인증: 1모둠 첫 봇은 1판에서 일부러 한 번 틀려 본다(다시 고르기 안내 확인)
+    // 사람 인증: 교사가 등을 '터치'한 봇(TOUCHED)이 '예', 나머지는 '아니오'.
+    // 2판(교사가 미리 체크)에서는 1모둠의 터치 안 받은 봇 하나가 일부러 먼저 '예'를 눌러 다시 고르기 안내를 확인한다.
     if (g.state === 'CAPTCHA' && st.me.captcha !== 'ok' && bot.cap !== `${g.game}-${st.me.captcha}`) {
       bot.cap = `${g.game}-${st.me.captcha}`;
-      await sleep(300 + Math.random() * 800);
-      const right = st.me.role === 'mafia';
-      const wrongFirst = bot.nick === '봇1-1' && g.game === 1 && !st.me.captcha;
-      const r = await s.emitWithAck('captcha', { yes: wrongFirst ? !right : right });
-      if (wrongFirst) log('사람 인증 틀린 답 → 다시 고르기', r && r.ok === false ? '통과' : '실패');
+      const touched = TOUCHED[g.idx] === st.me.id;
+      const wrongFirst = WRONG_FIRST[g.idx] === st.me.id && g.game === 2 && !st.me.captcha;
+      await sleep(wrongFirst ? 100 : touched ? 900 + Math.random() * 500 : 400 + Math.random() * 800);
+      const r = await s.emitWithAck('captcha', { yes: wrongFirst ? true : touched });
+      if (wrongFirst) log('미리 체크한 판: 다른 학생의 예 → 다시 고르기', r && r.ok === false ? '통과' : '실패');
     }
     if (g.state === 'PLAYING' && g.turn && g.turn.playerId === st.me.id) {
       const key = `${g.game}-${g.round}-${g.turn.idx}`;
@@ -213,26 +216,35 @@ async function main() {
     if (R && R.settings.mafiaPick === 'touch') {
       await sleep(800);
       log('앱이 미리 고르지 않음', room.groups.every((g) => !g.mafiaId) ? '통과' : '실패');
-      const b0 = await t.emitWithAck('begin-chat', { code, groupIdx: 'all' });
-      log('체크 전 고개 들기 거절', !b0.ok && room.groups.every((g) => g.state === 'ROLE_REVEAL') ? '통과' : '실패 ' + JSON.stringify(b0));
-      // 교사가 모둠마다 등을 터치한 학생을 체크(1모둠은 한 번 바꿔 봄)
+      // 교사가 모둠마다 한 학생의 등을 터치한다(봇에게는 TOUCHED로 알려 줌)
       for (const g of room.groups) {
         const fresh = g.members.filter((m) => !m.wasMafia);
         const pickM = fresh[(game + g.idx) % fresh.length] || g.members[0];
-        await t.emitWithAck('set-mafia', { code, groupIdx: g.idx, playerId: pickM.id });
+        TOUCHED[g.idx] = pickM.id;
+        WRONG_FIRST[g.idx] = g.idx === 0 ? (g.members.find((m) => m.id !== pickM.id) || {}).id : null;
+        // 2판: 교사가 화면에서 미리 체크(선택 기능). 1모둠은 한 번 바꿨다가 되돌린다.
+        if (game === 2) await t.emitWithAck('set-mafia', { code, groupIdx: g.idx, playerId: pickM.id });
       }
-      await sleep(300);
-      const g0 = room.groups[0];
-      const other = g0.members.find((m) => m.id !== g0.mafiaId && (!m.wasMafia || m.id === g0.mafiaId));
-      if (other) {
-        const sm = await t.emitWithAck('set-mafia', { code, groupIdx: 0, playerId: other.id });
+      if (game === 2) {
         await sleep(300);
-        log('터치 학생 바꾸기', sm.ok && room.groups[0].mafiaId === other.id ? '통과' : '실패 ' + JSON.stringify(sm));
+        const g0 = room.groups[0];
+        const other = g0.members.find((m) => m.id !== TOUCHED[0]);
+        const sm = await t.emitWithAck('set-mafia', { code, groupIdx: 0, playerId: other.id });
+        await sleep(600);
+        const ok1 = sm.ok && room.groups[0].mafiaId === other.id;
+        await t.emitWithAck('set-mafia', { code, groupIdx: 0, playerId: TOUCHED[0] });
+        await sleep(600);
+        log('미리 체크 바꾸기', ok1 && room.groups[0].mafiaId === TOUCHED[0] ? '통과' : '실패 ' + JSON.stringify(sm));
+      } else {
+        log('체크 없이 엎드린 상태', room.groups.every((g) => !g.mafiaId) ? '통과' : '실패');
       }
       const b = await t.emitWithAck('begin-chat', { code, groupIdx: 'all' });
-      log('고개 들기', b.ok ? '통과' : '실패 ' + b.msg);
+      log(game === 2 ? '고개 들기 (미리 체크)' : '고개 들기 (체크 없이)', b.ok ? '통과' : '실패 ' + b.msg);
       await sleep(300);
       log('사람 인증 화면', room.groups.every((g) => g.state === 'CAPTCHA' || g.state === 'PLAYING') ? '통과' : '실패 ' + room.groups.map((g) => g.state).join(','));
+      // 모두 답하고 대화가 시작되면, 마피아가 터치받은 학생인지
+      for (let w = 0; w < 40 && room.groups.some((g) => g.state === 'CAPTCHA'); w++) await sleep(250);
+      log('예를 누른 학생 = 마피아', room.groups.every((g) => g.mafiaId === TOUCHED[g.idx] && g.state === 'PLAYING') ? '통과' : '실패 ' + room.groups.map((g) => `${g.state}:${g.mafiaId === TOUCHED[g.idx]}`).join(','));
     }
     // 재접속 시험: 1모둠 3번째 봇이 2초 끊겼다가 돌아온다
     if (game === 1) {

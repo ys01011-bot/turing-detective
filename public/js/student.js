@@ -304,7 +304,7 @@
     const first = lastScreen !== 's-captcha';
     show('s-captcha');
     const st = S.me.captcha;
-    if (first && st !== 'ok') capShownAt = 0;
+    if (st !== 'ok') capShownAt = 0; // 교사가 마피아를 바꾸면 다시 답하게 된다
     const ok = st === 'ok';
     if (ok && !capShownAt && first) capShownAt = -1; // 새로 고침한 경우: 결과 문구 없이 바로 기다리기
     if (ok && !capShownAt) capShownAt = Date.now();

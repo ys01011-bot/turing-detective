@@ -268,7 +268,7 @@
           ${numField('fLen', '메시지 최대 길이 (40~150자)', S.maxLen ?? 80, 40, 150)}
           <div class="full row">
             <label>마피아 정하기</label>
-            <select id="fPick"><option value="touch" ${S.mafiaPick !== 'app' ? 'selected' : ''}>교사 터치 (모두 엎드리면 교사가 등 터치 → 화면에서 체크)</option><option value="app" ${S.mafiaPick === 'app' ? 'selected' : ''}>화면 역할 카드</option></select>
+            <select id="fPick"><option value="touch" ${S.mafiaPick !== 'app' ? 'selected' : ''}>교사 터치 (모두 엎드리면 교사가 등 터치 → 터치받은 학생이 '예'로 확인)</option><option value="app" ${S.mafiaPick === 'app' ? 'selected' : ''}>화면 역할 카드</option></select>
             <label for="fVoteMode">지목</label>
             <select id="fVoteMode"><option value="teacher" ${S.voteMode !== 'app' ? 'selected' : ''}>얼굴 보고 손가락 지목 → 교사가 결과 체크</option><option value="app" ${S.voteMode === 'app' ? 'selected' : ''}>앱에서 투표·근거 쓰기</option></select>
             <label for="fAud">참가자</label>
@@ -477,7 +477,7 @@
     });
     bindCommon(el);
     el.querySelector('[data-pause-all]').onclick = (e) => act('pause', { groupIdx: 'all', paused: e.target.dataset.pauseAll === '1' });
-    el.querySelectorAll('[data-setmafia]').forEach((s) => (s.onchange = () => act('set-mafia', { groupIdx: +s.dataset.setmafia, playerId: s.value }, '터치한 학생을 체크했어요.')));
+    el.querySelectorAll('[data-setmafia]').forEach((s) => (s.onchange = () => act('set-mafia', { groupIdx: +s.dataset.setmafia, playerId: s.value || null }, s.value ? '터치한 학생을 체크했어요.' : "체크를 풀었어요. '예'를 누른 학생이 마피아가 돼요.")));
     const later = () => setTimeout(() => {
       if (t3Deferred) {
         t3Deferred = false;
@@ -540,16 +540,24 @@
     if (g.state === 'ROLE_REVEAL')
       turnBox =
         R.settings.mafiaPick === 'touch'
-          ? `<div class="turn-box stack">🙈 모두 엎드려 있어요. 한 학생의 등을 터치한 뒤 <b>👆 그 학생을 체크</b>하세요.
-              <div class="row"><select data-setmafia="${g.idx}" aria-label="터치한 학생">${g.mafiaId ? '' : '<option value="" selected disabled>— 터치한 학생 체크 —</option>'}${g.members.map((m) => `<option value="${m.id}" ${m.id === g.mafiaId ? 'selected' : ''}>${esc(m.nick)}${m.wasMafia && m.id !== g.mafiaId ? ' (이전 판 마피아)' : ''}</option>`).join('')}</select>
+          ? `<div class="turn-box stack">🙈 모두 엎드려 있어요. 한 학생의 등을 터치하고 <b>🙆 고개 들기</b>를 누르세요. 터치받은 학생이 화면에서 <b>'예'</b>를 눌러 스스로 AI 마피아가 돼요.
+              <div class="row"><select data-setmafia="${g.idx}" aria-label="터치한 학생 미리 체크 (선택)"><option value="" ${g.mafiaId ? '' : 'selected'}>체크 안 함 ('예'를 누른 학생이 마피아)</option>${g.members.map((m) => `<option value="${m.id}" ${m.id === g.mafiaId ? 'selected' : ''}>${esc(m.nick)} 미리 체크${m.wasMafia && m.id !== g.mafiaId ? ' (이전 판 마피아)' : ''}</option>`).join('')}</select>
               <button class="btn mint small" data-begin="${g.idx}" type="button">🙆 고개 들기 · 사람 인증</button></div></div>`
           : `<div class="turn-box">🃏 역할 확인 ${g.acks}/${g.members.length}명</div>`;
     if (g.state === 'CAPTCHA') {
       const cap = g.captcha || {};
       const okN = g.members.filter((m) => cap[m.id] === 'ok').length;
-      turnBox = `<div class="turn-box stack">🤖 학생들이 '당신은 AI 로봇입니까?'에 답하는 중 (${okN}/${g.members.length}명 통과). 모두 맞게 답하면 대화가 시작돼요.
+      const allIn = g.members.filter((m) => m.connected).every((m) => cap[m.id] === 'ok');
+      const who = g.mafiaId
+        ? `🤖 '예'를 누른 학생: <b>${esc(g.mafiaNick)}</b> <span class="muted small">(터치한 학생이 아니면 아래에서 바꾸세요)</span>`
+        : allIn
+          ? `<span class="verdict-no">아무도 '예'를 누르지 않았어요. 터치한 학생을 골라 주세요.</span>`
+          : `아직 '예'를 누른 학생이 없어요.`;
+      turnBox = `<div class="turn-box stack">🤖 학생들이 '당신은 AI 로봇입니까?'에 답하는 중 (${okN}/${g.members.length}명 통과). 모두 답하면 대화가 시작돼요.
               <div class="row">${g.members.map((m) => `<span class="pill ${cap[m.id] === 'ok' ? 'mint' : cap[m.id] === 'retry' ? 'coral' : 'gray'} small">${esc(m.nick)} ${cap[m.id] === 'ok' ? '✔' : cap[m.id] === 'retry' ? '↺ 다시 고르는 중' : '…'}${m.connected ? '' : ' (연결 끊김)'}</span>`).join('')}</div>
-              <div class="row"><button class="btn mint small" data-begin="${g.idx}" type="button">▶ 기다리지 않고 대화 시작</button></div></div>`;
+              <div>${who}</div>
+              <div class="row"><select data-setmafia="${g.idx}" aria-label="터치한 학생으로 바꾸기">${g.mafiaId ? '' : '<option value="" selected disabled>— 터치한 학생 고르기 —</option>'}${g.members.map((m) => `<option value="${m.id}" ${m.id === g.mafiaId ? 'selected' : ''}>${esc(m.nick)}</option>`).join('')}</select>
+              <button class="btn mint small" data-begin="${g.idx}" type="button" ${g.mafiaId ? '' : 'disabled'}>▶ 기다리지 않고 대화 시작</button></div></div>`;
     }
     if (g.state === 'RESULT') {
       const r = g.results[g.game - 1];
