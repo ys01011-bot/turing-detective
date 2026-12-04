@@ -114,3 +114,18 @@
 .sc-faces .btn { flex: 1 1 110px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; }
 .sc-faces .btn .face { font-size: 1.8rem; line-height: 1; }
 .sc-faces .btn.sel { background: var(--apricot-d); color: #fff; border-color: var(--apricot-d); box-shadow: 0 4px 0 #b8662a; }
+
+/* S3-2 사람 인증 — 웹사이트 '로봇이 아닙니다' 확인 창 패러디 */
+.captcha { width: min(460px, 100%); margin: 6vh auto 0; background: #f9f9f9; border: 1px solid #d3d3d3; border-radius: 6px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12); text-align: left; overflow: hidden; font-family: Roboto, 'Malgun Gothic', var(--f-body); }
+.cap-top { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #4a90e2; color: #fff; font-weight: 700; }
+.cap-shield { font-size: 20px; }
+.cap-brand { font-size: 12px; opacity: 0.9; letter-spacing: 0.02em; }
+.cap-body { padding: 18px 16px; display: flex; flex-direction: column; gap: 10px; }
+.cap-q { font-size: 24px; font-weight: 700; color: #222; margin: 0; }
+.cap-btns { display: flex; gap: 10px; }
+.cap-btn { flex: 1; background: #fff; color: #222; border: 2px solid #c4c4c4; border-radius: 4px; box-shadow: none; font-size: 20px; padding: 12px; }
+.cap-btn:hover { border-color: #4a90e2; }
+.cap-btn:disabled { opacity: 0.5; }
+.cap-retry { margin: 0; color: #c0392b; font-weight: 700; }
+.cap-check { margin: 0; font-size: 20px; font-weight: 700; color: #1e8e3e; }
+.cap-foot { padding: 6px 14px; border-top: 1px solid #e3e3e3; font-size: 11px; color: #888; text-align: right; }

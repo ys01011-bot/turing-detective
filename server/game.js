@@ -125,12 +125,35 @@ function setMafia(room, g, playerId) {
   return { ok: true };
 }
 
-/** 터치 지정: '고개 들기' → 대화 시작 */
+/** 터치 지정: '고개 들기' → 사람 인증 화면('당신은 AI 로봇입니까?') → 모두 맞게 답하면 대화 시작.
+ *  사람 인증 중에 다시 부르면(교사의 '바로 대화 시작') 기다리지 않고 시작한다. */
 function beginChat(room, g) {
+  if (g.state === 'CAPTCHA') {
+    startPlaying(room, g);
+    return { ok: true };
+  }
   if (g.state !== 'ROLE_REVEAL') return { ok: false, msg: `${g.idx + 1}모둠은 엎드리기 단계가 아니에요.` };
   if (!g.mafiaId) return { ok: false, msg: `${g.idx + 1}모둠: 터치한 학생을 먼저 체크해 주세요.` };
-  startPlaying(room, g);
+  clearTimer(g);
+  g.captcha = new Map();
+  g.state = 'CAPTCHA';
+  update(room, g);
   return { ok: true };
+}
+
+/** 사람 인증: 터치받은 학생은 '예', 나머지는 '아니오'가 맞는 답. 틀리면 누구에게나 같은 안내로 다시 고르게 한다. */
+function answerCaptcha(room, g, p, yes) {
+  if (g.state !== 'CAPTCHA') return { ok: false };
+  if (g.captcha.get(p.id) === 'ok') return { ok: true };
+  const right = !!yes === (p.id === g.mafiaId);
+  g.captcha.set(p.id, right ? 'ok' : 'retry');
+  if (right) {
+    const everyone = g.playerIds.filter((id) => room.players.get(id)?.connected).every((id) => g.captcha.get(id) === 'ok');
+    // 결과 문구를 몇 초 읽을 수 있게 조금 기다렸다가 대화를 시작한다
+    if (everyone) setTimer(g, 4000, () => startPlaying(room, g));
+  }
+  update(room, g);
+  return { ok: right };
 }
 
 function ackRole(room, g, p) {
@@ -143,7 +166,7 @@ function ackRole(room, g, p) {
 }
 
 function startPlaying(room, g) {
-  if (g.state !== 'ROLE_REVEAL') return;
+  if (g.state !== 'ROLE_REVEAL' && g.state !== 'CAPTCHA') return;
   clearTimer(g);
   const n = g.playerIds.length;
   const shift = (g.game - 1) % n; // 판마다 시작하는 사람을 한 칸씩
@@ -469,7 +492,7 @@ function setVerdict(room, g, { targetId = null, reason = '' } = {}) {
   }
   g.state = 'RESULT';
   update(room, g);
-  const busy = room.groups.some((x) => ['ROLE_REVEAL', 'PLAYING', 'DISCUSS', 'VOTING'].includes(x.state));
+  const busy = room.groups.some((x) => ['ROLE_REVEAL', 'CAPTCHA', 'PLAYING', 'DISCUSS', 'VOTING'].includes(x.state));
   if (!busy) classifyRoom(room).then(() => hub.emitTeacher(room));
   return { ok: true };
 }
@@ -560,7 +583,7 @@ function finishVoting(room, g) {
   g.state = 'RESULT';
   update(room, g);
   // 진행 중인 모둠이 없으면 방 전체 근거를 한 번에 분류
-  const busy = room.groups.some((x) => ['ROLE_REVEAL', 'PLAYING', 'DISCUSS', 'VOTING'].includes(x.state));
+  const busy = room.groups.some((x) => ['ROLE_REVEAL', 'CAPTCHA', 'PLAYING', 'DISCUSS', 'VOTING'].includes(x.state));
   if (!busy) classifyRoom(room).then(() => hub.emitTeacher(room));
 }
 
@@ -649,6 +672,7 @@ module.exports = {
   openVote,
   setVerdict,
   ackRole,
+  answerCaptcha,
   onTyping,
   send,
   vote,

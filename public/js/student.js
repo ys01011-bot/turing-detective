@@ -16,6 +16,8 @@
   let lastTypingSent = 0;
   let sendingNow = false;
   let roleHideTimer = null;
+  let capShownAt = 0; // 인증 결과 문구를 띄운 시각 (몇 초 뒤 누구에게나 같은 '기다려요' 화면으로)
+  let capTimer = null;
 
   // ── 저장소 ───────────────────────────────────
   const store = {
@@ -92,6 +94,9 @@
     }
   }
   $('codeBtn').onclick = checkCode;
+  // QR(주소에 ?code=)로 들어오면 코드 확인을 건너뛰고 바로 모둠 고르기
+  if (/^\d{6}$/.test($('codeInput').value) && !store.getSession()) checkCode();
+  if (params.get('reset')) TD.toast('선생님이 처음부터 다시 시작했어요. 다시 입장해 주세요.');
   $('codeInput').onkeydown = (e) => { if (e.key === 'Enter') checkCode(); };
 
   function join() {
@@ -138,6 +143,12 @@
     session = null;
     showMsg('선생님이 자리를 정리했어요. 다시 입장해 주세요.', 'think');
   });
+  // 선생님이 전체 초기화: 처음부터 다시 입장 (방 코드는 그대로라 바로 모둠 고르기로)
+  socket.on('room-reset', ({ code } = {}) => {
+    store.clear();
+    session = null;
+    location.replace('/?code=' + encodeURIComponent(code || '') + '&reset=1');
+  });
   socket.on('room-closed', () => {
     store.clear();
     session = null;
@@ -172,7 +183,7 @@
     if (!S) return;
     const g = S.group;
     if (g.state === 'CLOSING' || S.room.phase === 'CLOSING') return renderClosing();
-    ({ LOBBY: renderLobby, ROLE_REVEAL: renderRole, PLAYING: renderChat, DISCUSS: renderDiscuss, VOTING: renderVote, RESULT: renderResult }[g.state] || renderLobby)();
+    ({ LOBBY: renderLobby, ROLE_REVEAL: renderRole, CAPTCHA: renderCaptcha, PLAYING: renderChat, DISCUSS: renderDiscuss, VOTING: renderVote, RESULT: renderResult }[g.state] || renderLobby)();
     $('pausedBanner').classList.toggle('hidden', !g.paused);
   }
 
@@ -287,6 +298,35 @@
     }, 3000);
   };
   $('ackBtn').onclick = () => socket.emit('ack-role');
+
+  // ── S3-2 사람 인증 ('당신은 AI 로봇입니까?') ─────────
+  function renderCaptcha() {
+    const first = lastScreen !== 's-captcha';
+    show('s-captcha');
+    const st = S.me.captcha;
+    if (first && st !== 'ok') capShownAt = 0;
+    const ok = st === 'ok';
+    if (ok && !capShownAt && first) capShownAt = -1; // 새로 고침한 경우: 결과 문구 없이 바로 기다리기
+    if (ok && !capShownAt) capShownAt = Date.now();
+    const reveal = ok && capShownAt > 0 && Date.now() - capShownAt < 3500;
+    $('capAsk').classList.toggle('hidden', ok);
+    $('capRetry').classList.toggle('hidden', st !== 'retry');
+    $('capDone').classList.toggle('hidden', !reveal);
+    $('capWait').classList.toggle('hidden', !ok || reveal);
+    $('capDoneText').textContent = S.me.role === 'mafia' ? '🤖 당신은 이번 판의 AI 로봇입니다. 내 차례에 아무 키나 누르세요.' : '🙂 당신은 사람입니다. 친구들 사이에 숨은 AI를 찾아보세요.';
+    if (reveal) {
+      clearTimeout(capTimer);
+      capTimer = setTimeout(() => S && S.group.state === 'CAPTCHA' && renderCaptcha(), 3600 - (Date.now() - capShownAt));
+    }
+  }
+  function answerCaptcha(yes) {
+    $('capYes').disabled = $('capNo').disabled = true;
+    socket.emit('captcha', { yes }, () => {
+      $('capYes').disabled = $('capNo').disabled = false;
+    });
+  }
+  $('capYes').onclick = () => answerCaptcha(true);
+  $('capNo').onclick = () => answerCaptcha(false);
 
   // ── S4 채팅 ───────────────────────────────────
   const input = $('msgInput');

@@ -89,7 +89,7 @@
           <div class="touch-emoji" aria-hidden="true">🙈</div>
           <p class="title">모두 엎드려 눈을 감아요.</p>
           <p>선생님이 어깨를 살짝 터치한 친구가 이번 판의 <b>AI 마피아</b>예요.<br/>터치를 받아도 아무 표시 없이 그대로 엎드려 있어요.</p>
-          <p class="muted small">AI 마피아는 자기 차례에 아무 키나 누르면 AI가 쓴 문장이 써져요.<br/>선생님이 "고개 들어요" 하면 대화가 시작돼요.</p>
+          <p class="muted small">AI 마피아는 자기 차례에 아무 키나 누르면 AI가 쓴 문장이 써져요.<br/>선생님이 "고개 들어요" 하면 화면에 나오는 질문에 답해요.</p>
         </div>
         <p class="muted" id="roleHint">카드를 누르면 3초 동안 보여요. 옆 친구가 보지 않게 조심!</p>
         <div class="flip-wrap" id="roleWrap">
@@ -108,6 +108,37 @@
         </div>
         <button id="ackBtn" class="btn mint big" type="button">확인했어요</button>
         <p id="ackWait" class="muted hidden">친구들이 확인할 때까지 기다려요…</p>
+      </div>
+    </section>
+
+    <!-- S3-2 사람 인증 (웹사이트 '로봇이 아닙니다' 확인 패러디) -->
+    <section id="s-captcha" class="screen hidden">
+      <div class="center stack">
+        <div class="captcha" role="group" aria-labelledby="capQ">
+          <div class="cap-top">
+            <span class="cap-shield" aria-hidden="true">🛡️</span>
+            <span class="grow">보안 확인</span>
+            <span class="cap-brand">마음CAPTCHA</span>
+          </div>
+          <div id="capAsk" class="cap-body">
+            <p class="cap-q" id="capQ">당신은 AI 로봇입니까?</p>
+            <p class="muted small">선생님이 등을 터치했다면 <b>예</b>, 아니면 <b>아니오</b>를 눌러 주세요. 옆 친구 화면은 보지 않아요!</p>
+            <div class="cap-btns">
+              <button id="capYes" class="btn cap-btn" type="button">예</button>
+              <button id="capNo" class="btn cap-btn" type="button">아니오</button>
+            </div>
+            <p id="capRetry" class="cap-retry hidden">🤔 음… 다시 생각해 보세요. 선생님 손길을 느꼈나요?</p>
+          </div>
+          <div id="capDone" class="cap-body hidden">
+            <p class="cap-check">✅ 인증 완료</p>
+            <p id="capDoneText" class="title"></p>
+          </div>
+          <div id="capWait" class="cap-body hidden">
+            <p class="cap-check">✅ 인증 완료</p>
+            <p class="muted">친구들이 답할 때까지 기다려요…</p>
+          </div>
+          <div class="cap-foot">개인정보 보호 · 약관 · 사람만 통과할 수 있어요(아마도)</div>
+        </div>
       </div>
     </section>
 

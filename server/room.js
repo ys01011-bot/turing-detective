@@ -5,12 +5,13 @@ const content = require('./content');
 
 const rooms = new Map(); // code → Room
 const ROOM_TTL_MS = 3 * 60 * 60 * 1000;
+const MAX_GROUPS = 6;
 
 const DEFAULT_SETTINGS = {
   groupSize: 6, // 권장 인원 3~7 (표시용, 시작은 3명 이상이면 가능)
   games: 2, // 1~3
   rounds: 2, // 1~3
-  turnSec: 30, // 20~60
+  turnSec: 45, // 20~60
   voteSec: 90, // 60~180
   discussSec: 60, // 0~300 채팅이 끝난 뒤 모둠 의견 나누기. 0이면 교사가 '투표 시작'을 누를 때까지
   voteMode: 'teacher', // teacher: 얼굴 보고 손가락 지목 → 교사가 결과 체크(기본) | app: 앱에서 투표·근거 입력
@@ -89,7 +90,7 @@ function createRoom({ groupCount = 3, settings = {}, gameCfg = [] } = {}) {
     aiCalls: 0,
     seq: 0,
   };
-  const n = clamp(groupCount, 1, 4, 3);
+  const n = clamp(groupCount, 1, MAX_GROUPS, 3);
   for (let i = 0; i < n; i++) room.groups.push(newGroup(i));
   rooms.set(code, room);
   return room;
@@ -99,7 +100,8 @@ function newGroup(idx) {
   return {
     idx,
     playerIds: [], // 자리(입장) 순서
-    state: 'LOBBY', // LOBBY | ROLE_REVEAL | PLAYING | DISCUSS | VOTING | RESULT | CLOSING
+    state: 'LOBBY', // LOBBY | ROLE_REVEAL | CAPTCHA | PLAYING | DISCUSS | VOTING | RESULT | CLOSING
+    captcha: new Map(), // 사람 인증 화면: playerId → 'ok' | 'retry'
     game: 0,
     round: 0,
     turnIdx: 0,
@@ -126,6 +128,21 @@ function getRoom(code) {
     return null;
   }
   return r || null;
+}
+
+/** 전체 초기화: 방 코드·설정은 그대로 두고 학생·대화·기록을 모두 지운다(학생은 처음부터 다시 입장) */
+function resetRoom(room) {
+  for (const g of room.groups) clearTimeout(g.timer);
+  const n = room.groups.length;
+  room.players = new Map();
+  room.groups = [];
+  for (let i = 0; i < n; i++) room.groups.push(newGroup(i));
+  room.phase = 'ACTIVE';
+  room.closingStep = 0;
+  room.evidence = [];
+  room.alerts = [];
+  room.usedBackups = new Set();
+  room.expiresAt = Date.now() + ROOM_TTL_MS;
 }
 
 function deleteRoom(code) {
@@ -242,6 +259,7 @@ function studentState(room, p) {
       role: showRole ? (isMafia ? 'mafia' : 'human') : null,
       roleText: showRole ? Q.roleText[isMafia ? 'mafia' : 'human'] : null,
       acked: g.acks.has(p.id),
+      captcha: g.state === 'CAPTCHA' ? g.captcha.get(p.id) || null : null,
     },
     group: {
       idx: g.idx,
@@ -350,6 +368,7 @@ function teacherState(room) {
         mafiaNick: g.mafiaId ? room.players.get(g.mafiaId)?.nick : null,
         flaw: g.flaw || null,
         acks: g.acks.size,
+        captcha: g.state === 'CAPTCHA' ? Object.fromEntries(g.captcha) : null,
         members: g.playerIds.map((id) => {
           const m = room.players.get(id);
           return { id, nick: m.nick, connected: m.connected, greeting: m.greeting, score: m.score, voted: g.votes.has(id), wasMafia: g.pastMafia.has(id) };
@@ -403,6 +422,8 @@ module.exports = {
   createRoom,
   getRoom,
   deleteRoom,
+  resetRoom,
+  MAX_GROUPS,
   addPlayer,
   removePlayer,
   movePlayer,

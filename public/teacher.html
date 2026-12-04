@@ -34,6 +34,7 @@
         <button data-tab="t7">⑦ 수업 종료</button>
       </nav>
       <div class="head-code" id="headCode"></div>
+      <button class="btn sky small hidden" id="qrBtn" type="button" title="학생 입장용 QR을 크게 띄워요">📱 입장 QR</button>
     </header>
     <div id="alertBar" class="alert-bar"></div>
     <main class="t-main">
@@ -47,6 +48,19 @@
     </main>
   </div>
   <div id="modal" class="modal-bg hidden"></div>
+  <!-- 학생 입장 QR 화면 (프로젝터용) -->
+  <div id="qrScreen" class="qr-screen hidden" role="dialog" aria-label="학생 입장 QR">
+    <div class="qr-big"><img id="qrBigImg" alt="학생 입장 QR 코드" /></div>
+    <div class="stack qr-side">
+      <h1>📱 카메라로 찍고 들어와요</h1>
+      <p class="muted">코드를 넣지 않아도 바로 <b>모둠 고르기</b>로 들어가요.</p>
+      <div class="title muted">방 코드</div>
+      <div class="big-code" id="qrCode"></div>
+      <div class="url" id="qrUrl"></div>
+      <div id="qrGroups" class="qr-groups"></div>
+      <button class="btn soft" id="qrClose" type="button">닫기 (Esc)</button>
+    </div>
+  </div>
   <script src="/socket.io/socket.io.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/teacher.js"></script>

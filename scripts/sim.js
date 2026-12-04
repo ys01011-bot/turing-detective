@@ -104,6 +104,15 @@ function makeBot(code, groupIdx, nick, opts = {}) {
       await sleep(300 + Math.random() * 1000);
       s.emit('ack-role');
     }
+    // 사람 인증: 1모둠 첫 봇은 1판에서 일부러 한 번 틀려 본다(다시 고르기 안내 확인)
+    if (g.state === 'CAPTCHA' && st.me.captcha !== 'ok' && bot.cap !== `${g.game}-${st.me.captcha}`) {
+      bot.cap = `${g.game}-${st.me.captcha}`;
+      await sleep(300 + Math.random() * 800);
+      const right = st.me.role === 'mafia';
+      const wrongFirst = bot.nick === '봇1-1' && g.game === 1 && !st.me.captcha;
+      const r = await s.emitWithAck('captcha', { yes: wrongFirst ? !right : right });
+      if (wrongFirst) log('사람 인증 틀린 답 → 다시 고르기', r && r.ok === false ? '통과' : '실패');
+    }
     if (g.state === 'PLAYING' && g.turn && g.turn.playerId === st.me.id) {
       const key = `${g.game}-${g.round}-${g.turn.idx}`;
       if (bot.sentTurn === key) return;
@@ -222,6 +231,8 @@ async function main() {
       }
       const b = await t.emitWithAck('begin-chat', { code, groupIdx: 'all' });
       log('고개 들기', b.ok ? '통과' : '실패 ' + b.msg);
+      await sleep(300);
+      log('사람 인증 화면', room.groups.every((g) => g.state === 'CAPTCHA' || g.state === 'PLAYING') ? '통과' : '실패 ' + room.groups.map((g) => g.state).join(','));
     }
     // 재접속 시험: 1모둠 3번째 봇이 2초 끊겼다가 돌아온다
     if (game === 1) {

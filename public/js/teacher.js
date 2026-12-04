@@ -18,6 +18,7 @@
   const STATE_LABEL = {
     LOBBY: ['대기실', 'gray'],
     ROLE_REVEAL: ['역할 확인', 'lemon'],
+    CAPTCHA: ['사람 인증', 'sky'],
     PLAYING: ['대화 중', 'mint'],
     DISCUSS: ['의견 나누기', 'sky'],
     VOTING: ['투표 중', 'lilac'],
@@ -133,6 +134,8 @@
     stateAt = Date.now();
     ss.set('td-room', st.code);
     $('headCode').innerHTML = `방 코드 <b>${st.code}</b>`;
+    $('qrBtn').classList.remove('hidden');
+    paintQr();
     if (first && tab === 't1') renderT1();
     render();
   });
@@ -140,6 +143,8 @@
     R = null;
     ss.set('td-room', null);
     $('headCode').innerHTML = '';
+    $('qrBtn').classList.add('hidden');
+    $('qrScreen').classList.add('hidden');
     showForm = false;
     TD.toast('방을 닫고 기록을 지웠어요.');
     setTab('t1');
@@ -174,6 +179,43 @@
     return `<span class="pill ${c} state-pill">${t}${g.game ? ` · ${g.game}판` : ''}${g.state === 'PLAYING' ? ` ${g.round}바퀴` : ''}${g.paused ? ' · ⏸ 멈춤' : ''}</span>`;
   };
 
+  // ── 입장 QR 화면 · 전체 초기화 ─────────────────
+  // 이 PC(localhost)에서 열었으면 같은 와이파이 크롬북이 들어올 수 있는 주소를 쓴다
+  function lanUrls() {
+    return /localhost|127\.0\.0\.1/.test(location.hostname) && addresses.length ? addresses.map((a) => `${a}/?code=${R.code}`) : [];
+  }
+  function entryUrl() {
+    return lanUrls()[0] || `${location.origin}/?code=${R.code}`;
+  }
+  let qrFor = null;
+  function paintQr() {
+    if (!R || $('qrScreen').classList.contains('hidden')) return;
+    const u = entryUrl();
+    if (qrFor !== u) {
+      $('qrBigImg').src = '/api/qr?text=' + encodeURIComponent(u);
+      qrFor = u;
+    }
+    $('qrCode').textContent = R.code;
+    $('qrUrl').textContent = u;
+    $('qrGroups').innerHTML = R.groups.map((g) => `<span class="pill ${g.state === 'LOBBY' ? 'mint' : 'gray'}">${g.idx + 1}모둠 ${g.members.length}명</span>`).join('');
+  }
+  function openQr() {
+    if (!R) return;
+    $('qrScreen').classList.remove('hidden');
+    paintQr();
+  }
+  $('qrBtn').onclick = openQr;
+  $('qrClose').onclick = () => $('qrScreen').classList.add('hidden');
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') $('qrScreen').classList.add('hidden');
+  });
+  async function resetRoom() {
+    if (!R) return;
+    if (!confirm(`방 ${R.code}을(를) 처음 상태로 되돌릴까요?\n\n학생·대화·점수·근거가 모두 지워지고, 학생들은 입장 화면으로 돌아가 다시 들어와야 해요. (방 코드·설정은 그대로)`)) return;
+    const r = await act('reset-room', {}, '전체 초기화했어요. 학생들이 다시 입장할 수 있어요.');
+    if (r && r.ok !== false) openQr();
+  }
+
   // ── T1 방 만들기 ──────────────────────────────
   function numField(id, label, v, min, max) {
     return `<div><label for="${id}">${label}</label><input id="${id}" type="number" min="${min}" max="${max}" value="${v}" /></div>`;
@@ -182,7 +224,7 @@
     const el = $('t1');
     if (R && !showForm) {
       const url = `${location.origin}/?code=${R.code}`;
-      const lan = /localhost|127\.0\.0\.1/.test(location.hostname) && addresses.length ? addresses.map((a) => `${a}/?code=${R.code}`) : [];
+      const lan = lanUrls();
       el.innerHTML = `<div class="card sky code-show">
           <div class="qr"><img alt="입장 QR 코드" src="/api/qr?text=${encodeURIComponent(lan[0] || url)}" /></div>
           <div class="stack">
@@ -193,7 +235,9 @@
             <div class="row">
               <button class="btn soft" id="editSettings" type="button">설정 고치기</button>
               <button class="btn mint" id="goT2" type="button">접속 현황 보기 →</button>
+              <button class="btn sky" id="openQr" type="button">📱 입장 QR 크게</button>
             </div>
+            <div class="row"><button class="btn soft small" id="resetRoom" type="button" title="방 코드·설정은 그대로 두고 학생·대화·점수·근거를 모두 지워요. 학생은 처음부터 다시 입장해요.">↺ 전체 초기화 (학생 다시 입장)</button></div>
           </div>
         </div>`;
       $('editSettings').onclick = () => {
@@ -201,6 +245,8 @@
         renderT1();
       };
       $('goT2').onclick = () => setTab('t2');
+      $('openQr').onclick = openQr;
+      $('resetRoom').onclick = resetRoom;
       return;
     }
     const S = R ? R.settings : defaults || {};
@@ -209,11 +255,11 @@
     el.innerHTML = `<div class="card stack">
         <div class="row"><h2 class="grow">${R ? '설정 고치기' : '새 방 만들기'}</h2><button class="btn apricot small" id="demoPreset" type="button" title="1판·2바퀴·턴 20초·의견 나누기 60초·투표 60초·흑역사·허점 「마음을 모른다」·Lv2·교사 터치·참가자 대학생">⚡ 6분 실연 설정</button></div>
         <div class="form-grid">
-          ${R ? '' : `<div><label for="fGroups">모둠 수</label><select id="fGroups">${[1, 2, 3, 4].map((n) => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`}
+          ${R ? '' : `<div><label for="fGroups">모둠 수</label><select id="fGroups">${[1, 2, 3, 4, 5, 6].map((n) => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`}
           ${numField('fSize', '모둠 권장 인원 (3~7, 적어도 시작 가능)', S.groupSize ?? 6, 3, 7)}
           ${numField('fGames', '판 수 (1~3)', S.games ?? 2, 1, 3)}
           ${numField('fRounds', '한 판의 바퀴 수 (1~3)', S.rounds ?? 2, 1, 3)}
-          ${numField('fTurn', '턴 제한 시간 (20~60초)', S.turnSec ?? 30, 20, 60)}
+          ${numField('fTurn', '턴 제한 시간 (20~60초)', S.turnSec ?? 45, 20, 60)}
           ${numField('fDiscuss', '의견 나누기 시간 (0~300초, 0이면 교사가 투표 시작)', S.discussSec ?? 60, 0, 300)}
           ${numField('fVote', '투표 시간 (60~180초)', S.voteSec ?? 90, 60, 180)}
           ${numField('fLen', '메시지 최대 길이 (40~150자)', S.maxLen ?? 80, 40, 150)}
@@ -367,7 +413,7 @@
         .map((g) => {
           const on = g.members.filter((m) => m.connected).length;
           const greeted = g.members.filter((m) => m.greeting).length;
-          return `<div class="card gcard ${['mint', 'sky', 'lilac', 'apricot'][g.idx]}">
+          return `<div class="card gcard ${['mint', 'sky', 'lilac', 'apricot', 'lemon', 'coral'][g.idx % 6]}">
             <div class="g-title"><h2>${g.idx + 1}모둠</h2>${statePill(g)}<span class="grow"></span><span class="pill gray">접속 ${on}명 (권장 ${R.settings.groupSize})</span><span class="pill gray">인사 ${greeted}/${g.members.length}</span></div>
             ${g.members.length ? '' : '<p class="muted">아직 아무도 없어요.</p>'}
             ${g.members
@@ -456,7 +502,7 @@
       }
     }));
     el.querySelectorAll('[data-openvote]').forEach((b) => (b.onclick = () => act('open-vote', { groupIdx: b.dataset.openvote === 'all' ? 'all' : +b.dataset.openvote }, '투표를 시작했어요.')));
-    el.querySelectorAll('[data-begin]').forEach((b) => (b.onclick = () => act('begin-chat', { groupIdx: b.dataset.begin === 'all' ? 'all' : +b.dataset.begin }, '대화를 시작했어요.')));
+    el.querySelectorAll('[data-begin]').forEach((b) => (b.onclick = () => act('begin-chat', { groupIdx: b.dataset.begin === 'all' ? 'all' : +b.dataset.begin }, b.dataset.begin !== 'all' && R.groups[+b.dataset.begin].state === 'CAPTCHA' ? '대화를 시작했어요.' : '고개 들기 → 사람 인증 화면을 띄웠어요.')));
     el.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => {
       const g = +b.dataset.g;
       const a = b.dataset.act;
@@ -493,14 +539,21 @@
         R.settings.mafiaPick === 'touch'
           ? `<div class="turn-box stack">🙈 모두 엎드려 있어요. 한 학생의 등을 터치한 뒤 <b>👆 그 학생을 체크</b>하세요.
               <div class="row"><select data-setmafia="${g.idx}" aria-label="터치한 학생">${g.mafiaId ? '' : '<option value="" selected disabled>— 터치한 학생 체크 —</option>'}${g.members.map((m) => `<option value="${m.id}" ${m.id === g.mafiaId ? 'selected' : ''}>${esc(m.nick)}${m.wasMafia && m.id !== g.mafiaId ? ' (이전 판 마피아)' : ''}</option>`).join('')}</select>
-              <button class="btn mint small" data-begin="${g.idx}" type="button">🙆 고개 들기 · 대화 시작</button></div></div>`
+              <button class="btn mint small" data-begin="${g.idx}" type="button">🙆 고개 들기 · 사람 인증</button></div></div>`
           : `<div class="turn-box">🃏 역할 확인 ${g.acks}/${g.members.length}명</div>`;
+    if (g.state === 'CAPTCHA') {
+      const cap = g.captcha || {};
+      const okN = g.members.filter((m) => cap[m.id] === 'ok').length;
+      turnBox = `<div class="turn-box stack">🤖 학생들이 '당신은 AI 로봇입니까?'에 답하는 중 (${okN}/${g.members.length}명 통과). 모두 맞게 답하면 대화가 시작돼요.
+              <div class="row">${g.members.map((m) => `<span class="pill ${cap[m.id] === 'ok' ? 'mint' : cap[m.id] === 'retry' ? 'coral' : 'gray'} small">${esc(m.nick)} ${cap[m.id] === 'ok' ? '✔' : cap[m.id] === 'retry' ? '↺ 다시 고르는 중' : '…'}${m.connected ? '' : ' (연결 끊김)'}</span>`).join('')}</div>
+              <div class="row"><button class="btn mint small" data-begin="${g.idx}" type="button">▶ 기다리지 않고 대화 시작</button></div></div>`;
+    }
     if (g.state === 'RESULT') {
       const r = g.results[g.game - 1];
       turnBox = r ? `<div class="turn-box">${r.caught ? '<span class="verdict-ok">🎉 검거 성공</span>' : '<span class="verdict-no">🤫 검거 실패</span>'} · ${r.byTeacher ? `지목 ${r.pointedNick ? esc(r.pointedNick) : '없음·동점'}` : `득표 ${r.tally.filter((x) => x.count).map((x) => `${esc(x.nick)} ${x.count}`).join(', ')}`}${r.lookalike ? ` · 로봇 닮은꼴: ${esc(r.lookalike)}` : ''}</div>` : '';
     }
-    const busy = ['PLAYING', 'DISCUSS', 'VOTING', 'ROLE_REVEAL'].includes(g.state);
-    return `<div class="card gcard ${['mint', 'sky', 'lilac', 'apricot'][g.idx]}">
+    const busy = ['PLAYING', 'DISCUSS', 'VOTING', 'ROLE_REVEAL', 'CAPTCHA'].includes(g.state);
+    return `<div class="card gcard ${['mint', 'sky', 'lilac', 'apricot', 'lemon', 'coral'][g.idx % 6]}">
       <div class="g-title"><h2>${g.idx + 1}모둠</h2>${statePill(g)}<span class="grow"></span>${rem !== null ? `<span class="big-timer">⏱ ${Math.ceil(rem / 1000)}초</span>` : ''}</div>
       ${g.mafiaNick ? `<div><span class="mafia-tag">🤖 마피아: ${esc(g.mafiaNick)}</span> <span class="pill gray small">허점: ${esc(flawPlanText(g.flaw))}</span> <span class="muted small">(교사에게만 보여요)</span></div>` : ''}
       ${g.question ? `<div class="small muted">질문: <b>${esc(g.question)}</b></div>` : ''}

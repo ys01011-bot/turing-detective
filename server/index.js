@@ -184,6 +184,13 @@ io.on('connection', (socket) => {
     if (c) G.ackRole(c.room, c.g, c.p);
   });
 
+  // 사람 인증 화면: '당신은 AI 로봇입니까?' 예/아니오
+  socket.on('captcha', ({ yes } = {}, cb) => {
+    const c = ctx(socket);
+    if (!c) return reply(cb, { ok: false });
+    reply(cb, G.answerCaptcha(c.room, c.g, c.p, !!yes));
+  });
+
   socket.on('typing', (data) => {
     const c = ctx(socket);
     if (c) G.onTyping(c.room, c.g, c.p, data || {});
@@ -336,8 +343,10 @@ io.on('connection', (socket) => {
     T(
       needRoom((room, data) => {
         let n = 0;
+        // 사람 인증 중인 모둠은 기다리지 않고 바로 대화 시작
+        for (const g of groupsOf(room, data).filter((x) => x.state === 'CAPTCHA')) if (G.beginChat(room, g).ok) n++;
         const waiting = groupsOf(room, data).filter((g) => g.state === 'ROLE_REVEAL');
-        if (!waiting.length) return { ok: false, msg: '엎드려 있는 모둠이 없어요.' };
+        if (!waiting.length) return n ? { ok: true } : { ok: false, msg: '엎드려 있는 모둠이 없어요.' };
         const unchecked = waiting.filter((g) => !g.mafiaId).map((g) => `${g.idx + 1}모둠`);
         for (const g of waiting) if (g.mafiaId && G.beginChat(room, g).ok) n++;
         if (unchecked.length) return { ok: false, msg: `${unchecked.join(', ')}: 터치한 학생을 먼저 체크해 주세요.${n ? ` (${n}개 모둠은 시작했어요)` : ''}` };
@@ -448,6 +457,22 @@ io.on('connection', (socket) => {
     room.alerts = room.alerts.filter((a) => a.id !== data.id);
     hub.emitTeacher(room);
   })));
+
+  // 전체 초기화: 방 코드·설정은 두고 학생·대화·기록을 지운다. 학생 화면은 입장 화면(코드 입력 없이 모둠 고르기)으로 돌아간다.
+  socket.on(
+    'reset-room',
+    T(
+      needRoom((room) => {
+        for (const p of room.players.values()) {
+          io.to('p:' + p.id).emit('room-reset', { code: room.code });
+          io.in('p:' + p.id).socketsLeave(`g:${room.code}:${p.groupIdx}`);
+        }
+        R.resetRoom(room);
+        hub.emitTeacher(room);
+        return { ok: true };
+      })
+    )
+  );
 
   socket.on(
     'close-room',

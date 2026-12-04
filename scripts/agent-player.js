@@ -80,6 +80,12 @@ async function daemon() {
       await sleep(1500 + Math.random() * 1500);
       s.emit('ack-role');
     }
+    // 사람 인증('당신은 AI 로봇입니까?'): 터치받았으면 예, 아니면 아니오
+    if (g.state === 'CAPTCHA' && x.me.captcha !== 'ok' && !ackOnce.has('cap' + g.game)) {
+      ackOnce.add('cap' + g.game);
+      await sleep(1500 + Math.random() * 2000);
+      s.emit('captcha', { yes: x.me.role === 'mafia' }, (r) => log(`사람 인증: ${x.me.role === 'mafia' ? '예' : '아니오'} → ${r && r.ok ? '통과' : '다시'}`));
+    }
     // 마피아 차례: 사람처럼 키를 눌러 AI 문장을 채우고 보낸다
     if (x.ghost && x.ghost.text && ghostBusy !== x.ghost.turnId) {
       ghostBusy = x.ghost.turnId;
