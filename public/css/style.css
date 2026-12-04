@@ -233,3 +233,5 @@ label { font-family: var(--f-title); display: block; margin-bottom: 6px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
+
+a.btn { display: inline-block; text-decoration: none; }

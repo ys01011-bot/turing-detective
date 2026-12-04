@@ -108,7 +108,8 @@
       if (!w.ok) ss.set('td-room', null);
     }
     if (!R) renderT1();
-    setTab(R ? 't2' : 't1');
+    // 놀이 방법 문서에 다녀오거나 다시 연결되면 보던 탭으로 돌아온다
+    setTab(R ? ss.get('td-tab') || 't2' : 't1');
   }
   $('pinBtn').onclick = () => login($('pinInput').value.trim());
   $('pinInput').onkeydown = (e) => { if (e.key === 'Enter') login($('pinInput').value.trim()); };
@@ -121,6 +122,7 @@
   // ── 탭 ───────────────────────────────────────
   function setTab(t) {
     tab = t;
+    ss.set('td-tab', t);
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
     document.querySelectorAll('.tab').forEach((s) => s.classList.toggle('hidden', s.id !== t));
     if (t === 't1') renderT1();
@@ -236,6 +238,7 @@
               <button class="btn soft" id="editSettings" type="button">설정 고치기</button>
               <button class="btn mint" id="goT2" type="button">접속 현황 보기 →</button>
               <button class="btn sky" id="openQr" type="button">📱 입장 QR 크게</button>
+              <a class="btn lilac" href="/rules">📖 놀이 방법 함께 보기</a>
             </div>
             <div class="row"><button class="btn soft small" id="resetRoom" type="button" title="방 코드·설정은 그대로 두고 학생·대화·점수·근거를 모두 지워요. 학생은 처음부터 다시 입장해요.">↺ 전체 초기화 (학생 다시 입장)</button></div>
           </div>

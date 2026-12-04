@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>마음 탐정단 · 놀이 방법</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/rules.css" />
+</head>
+<body class="rules">
+  <nav class="r-top">
+    <a class="r-back" href="/teacher">← 교사 화면으로</a>
+    <span class="grow"></span>
+    <a href="#one">엎드리기</a>
+    <a href="#two">두 바퀴</a>
+    <a href="#three">지목</a>
+  </nav>
+
+  <main class="r-doc">
+    <!-- 첫 장 -->
+    <header class="r-hero">
+      <p class="r-eyebrow">마음 탐정단 · 놀이 방법</p>
+      <h1>우리 모둠에 한 명,<br /><span class="r-under">AI가 숨어 있어요.</span></h1>
+      <p class="r-lead">겉으로는 똑같은 친구예요. 다만 그 친구의 말은 AI가 대신 씁니다.<br />두 바퀴 이야기를 나눈 뒤, 누구의 말이 사람 같지 않았는지 찾아내요.</p>
+      <div class="r-mascot" id="heroMascot" aria-hidden="true"></div>
+      <ol class="r-path" aria-label="놀이 순서">
+        <li>엎드리기</li>
+        <li>사람 인증</li>
+        <li><b>두 바퀴 대화</b></li>
+        <li><b>토의</b></li>
+        <li>손가락 지목</li>
+      </ol>
+    </header>
+
+    <!-- 하나 -->
+    <section class="r-sec" id="one">
+      <div class="r-num">하나</div>
+      <h2>눈을 감은 사이, 등을 톡</h2>
+      <p>모두 엎드려 눈을 감아요. 선생님이 모둠마다 한 사람의 등을 가볍게 톡, 건드리고 지나가요.<br />등을 맞은 사람이 이번 판의 <b>AI 마피아</b>예요. 아무 티도 내지 말고 그대로 엎드려 있어요.</p>
+      <p>고개를 들면 화면에 이런 질문이 떠요.</p>
+      <div class="r-captcha" aria-label="사람 인증 화면 예시">
+        <div class="r-cap-top"><span>보안 확인</span><span class="r-cap-brand">마음CAPTCHA</span></div>
+        <div class="r-cap-body">
+          <p class="r-cap-q">당신은 AI 로봇입니까?</p>
+          <div class="r-cap-btns">
+            <button type="button" data-cap="yes">예</button>
+            <button type="button" data-cap="no">아니오</button>
+          </div>
+          <p class="r-cap-note" id="capNote">등을 맞았다면 ‘예’, 아니라면 ‘아니오’.</p>
+        </div>
+      </div>
+      <p class="r-aside">모두가 버튼을 하나씩 누르니까, 누가 ‘예’를 눌렀는지는 아무도 몰라요.</p>
+    </section>
+
+    <!-- 둘 -->
+    <section class="r-sec" id="two">
+      <div class="r-num">둘</div>
+      <h2>두 바퀴, 한 줄씩</h2>
+      <p>질문 하나를 두고 차례대로 한 줄씩 써요. 모두가 한 번씩 쓰면 한 바퀴, 그렇게 <b>두 바퀴</b>를 돌아요.</p>
+
+      <div class="r-two">
+        <div class="r-who">
+          <p class="r-who-tag">사람 친구는</p>
+          <p>자기 생각을 직접 써요.<br />내 차례에 45초가 있어요.</p>
+        </div>
+        <div class="r-who r-who-ai">
+          <p class="r-who-tag">AI 마피아는</p>
+          <p><b>아무 키나 누르면</b> AI가 쓴 문장이<br />한 글자씩 채워져요.</p>
+        </div>
+      </div>
+
+      <div class="r-try">
+        <p class="r-try-head">직접 해 보세요. 아래 칸을 누르고, 아무 키나 두드려 보세요.</p>
+        <div class="r-phone">
+          <div class="r-phone-q">이번 판 질문 · <b>나의 작은 흑역사는?</b></div>
+          <div class="r-phone-log" id="tryLog">
+            <div class="r-msg"><span class="r-nick">하늘</span><span class="r-bubble">수학여행 때 버스 잘못 타서 혼자 다른 반이랑 다녔어</span></div>
+          </div>
+          <div class="r-phone-input">
+            <div class="r-fake" id="tryBox" tabindex="0" role="textbox" aria-label="AI 마피아 입력 칸 체험"><span id="tryText"></span><span class="r-caret"></span><span class="r-ph" id="tryPh">여기를 누르고 아무 키나…</span></div>
+            <button type="button" id="trySend" disabled>전송</button>
+          </div>
+        </div>
+        <p class="r-try-foot" id="tryFoot">무슨 키를 눌러도 정해진 글자가 나와요.</p>
+      </div>
+
+      <blockquote class="r-quote">
+        들키는 건 문장보다 <b>손</b>이에요.<br />
+        자판에서 손을 떼고 있으면 바로 티가 나요.<br />
+        생각하는 얼굴로, 진짜 쓰는 것처럼 두드리세요.
+      </blockquote>
+    </section>
+
+    <!-- 셋 -->
+    <section class="r-sec" id="three">
+      <div class="r-num">셋</div>
+      <h2>얼굴을 보고, 근거를 들어</h2>
+      <p>두 바퀴가 끝나면 화면에서 눈을 떼고 모둠 친구들과 얼굴을 마주 봐요.<br />
+        <b>“누가 수상해?”</b>보다 <b>“어느 말이, 왜?”</b>를 이야기해요.</p>
+
+      <div class="r-notes">
+        <figure class="r-note n1"><blockquote>“그 이야기엔 ‘언제, 어디서’가 하나도 없었어.”</blockquote><figcaption>겪은 일이 없는 말</figcaption></figure>
+        <figure class="r-note n2"><blockquote>“민망했을 텐데, 마음 얘기를 너무 매끄럽게 했어.”</blockquote><figcaption>마음을 모르는 말</figcaption></figure>
+        <figure class="r-note n3"><blockquote>“누가 뭐라 하든 ‘맞아, 나도 그래’만 했어.”</blockquote><figcaption>맞춰 주기만 하는 말</figcaption></figure>
+        <figure class="r-note n4"><blockquote>“질문에 나온 말을 그대로 따라 했어.”</blockquote><figcaption>정해진 답 같은 말</figcaption></figure>
+      </div>
+
+      <div class="r-count" aria-label="하나, 둘, 셋 하고 지목">
+        <span>하나,</span><span>둘,</span><span>셋!</span>
+      </div>
+      <p class="r-center">신호에 맞춰 <b>동시에</b> AI라고 생각하는 친구를 손가락으로 가리켜요.<br />그리고 왜 그 친구를 골랐는지 한 문장으로 말해요.</p>
+      <p class="r-aside r-center">선생님이 결과를 열어요. 맞혔든 못 맞혔든, 헷갈렸던 그 말이 오늘 이야기의 시작이에요.</p>
+    </section>
+
+    <!-- 한 장 요약 -->
+    <section class="r-sec r-sum">
+      <h2>한 장으로 다시 보기</h2>
+      <div class="r-two">
+        <div class="r-who r-who-ai">
+          <p class="r-who-tag">AI 마피아가 됐다면</p>
+          <ul>
+            <li>‘예’를 누르고, 표정은 그대로</li>
+            <li>내 차례엔 아무 키나 두드리며 쓰는 척</li>
+            <li>다 채워지면 전송, 토의 때도 끝까지 사람처럼</li>
+          </ul>
+        </div>
+        <div class="r-who">
+          <p class="r-who-tag">탐정이라면</p>
+          <ul>
+            <li>대화하는 동안 마음에 걸린 말을 기억해 두기</li>
+            <li>토의 때는 사람이 아니라 <b>말</b>을 짚기</li>
+            <li>“하나, 둘, 셋!”에 맞춰 가리키고 이유 말하기</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer class="r-end">
+      <div id="endMascot" aria-hidden="true"></div>
+      <p>그럴듯한 말과 진짜 마음은, 어디서 갈라질까요?</p>
+      <a class="btn mint" href="/teacher">교사 화면으로 돌아가기</a>
+    </footer>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/rules.js"></script>
+</body>
+</html>
